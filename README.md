@@ -46,7 +46,7 @@ uvicorn backend.main:app --host 127.0.0.1 --port 8001
 
 Setze `MISTRAL_API_KEY` als Umgebungsvariable. Passe `aiApiUrl` in `web-app/config.js` an die Backend-Adresse an. Das Bild wird nur im KI-Modus an Mistral Vision gesendet; der Manual-Modus bleibt lokal.
 
-Für ein Open-Source-Model kann stattdessen Ollama verwendet werden: `AI_PROVIDER=ollama` und `OLLAMA_MODEL=llava`. Details stehen in `backend/README.md`.
+Für ein Open-Source-Model kann stattdessen Ollama verwendet werden: `AI_PROVIDER=ollama` und `OLLAMA_MODEL=moondream`. Details stehen in `backend/README.md`.
 
 ### ZIP-Datei
 

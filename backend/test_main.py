@@ -97,11 +97,11 @@ class BackendTests(unittest.TestCase):
         response.raise_for_status.return_value = None
         response.json.return_value = {"message": {"content": "{\"maxPasses\": 8}"}}
         with patch("backend.main.httpx.post", return_value=response) as post:
-            with patch.dict(os.environ, {"OLLAMA_MODEL": "llava", "OLLAMA_API_URL": "http://localhost:11434/api/chat"}):
+            with patch.dict(os.environ, {"OLLAMA_API_URL": "http://localhost:11434/api/chat"}, clear=True):
                 raw = call_ollama("aW1hZ2U=", "image/png", "test")
         self.assertEqual(raw, "{\"maxPasses\": 8}")
         payload = post.call_args.kwargs["json"]
-        self.assertEqual(payload["model"], "llava")
+        self.assertEqual(payload["model"], "moondream")
         self.assertEqual(payload["images"], ["aW1hZ2U="])
         self.assertFalse(payload["stream"])
         self.assertIn("test", payload["messages"][0]["content"])
