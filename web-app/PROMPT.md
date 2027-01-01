@@ -44,6 +44,17 @@ Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und b
 - G-code-Erstellung erst nach positiver Vorschau.
 - Download der erzeugten `.gcode`-Datei.
 
+## KI-Modus
+
+- Die App besitzt zwei Modi: **Manuell** und **KI-automatisch**.
+- Der Manual-Modus bleibt vollständig lokal und unverändert nutzbar.
+- Der KI-Modus sendet ein PNG- oder JPG-Bild an ein Python-Backend.
+- Das Backend ruft Mistral Vision serverseitig auf und erhält ein JSON-Objekt mit empfohlenen Einstellungen.
+- Die KI kann Schraffur-Ebenen, Weiß-/Schwarz-Grenzen, Stärke, Linienabstand, Bildgröße, Kontur-Einstellungen, Stiftpositionen, Vorschübe und Rand vorschlagen.
+- Die Person kann eine optionale Anweisung mitgeben, die Vorschläge übernehmen oder anschließend manuell anpassen.
+- `MISTRAL_API_KEY` wird ausschließlich serverseitig als Secret/Umgebungsvariable verwendet und niemals im Browser oder Repository gespeichert.
+- Externe Bildübertragung erfolgt nur im KI-Modus; der Manual-Modus bleibt lokal.
+
 ## G-code-Regeln
 
 - Einheiten: `G21`, absolute Positionierung: `G90`, Vorschub pro Minute: `G94`.

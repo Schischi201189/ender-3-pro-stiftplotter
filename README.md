@@ -22,6 +22,7 @@ Die Web-App bietet:
 - Rückmeldungen „Passt so“, „Zu wenig Konturen“, „Zu dunkel“ und „Zu hell“.
 - Lokales Lernen der Vorlieben im Browser für spätere Bilder.
 - G-code-Erstellung erst nach positiver Vorschau und Download als `.gcode`-Datei.
+- Zwei Modi: **Manuell** und **KI-automatisch** mit Mistral Vision und optionaler Benutzeranweisung.
 
 Die Mehrfachzüge simulieren einen stärkeren Strich durch wiederholtes Zeichnen. Sie verändern nicht die tatsächliche Stiftdruckkraft.
 
@@ -33,6 +34,17 @@ python -m http.server 8000
 ```
 
 Danach die App im Browser unter `http://localhost:8000` öffnen. Ein lokaler Server ist wegen der JavaScript-Module nötig; ein doppelter Klick auf `index.html` funktioniert nicht zuverlässig.
+
+### KI-Modus
+
+Der KI-Modus verwendet dasselbe Backend wie die lokale Entwicklung:
+
+```bash
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --host 127.0.0.1 --port 8001
+```
+
+Setze `MISTRAL_API_KEY` als Umgebungsvariable. Passe `aiApiUrl` in `web-app/config.js` an die Backend-Adresse an. Das Bild wird nur im KI-Modus an Mistral Vision gesendet; der Manual-Modus bleibt lokal.
 
 ### ZIP-Datei
 
@@ -101,4 +113,10 @@ Python-Skript:
 ```bash
 cd pydroid
 python -m unittest discover -s tests -v
+```
+
+KI-Backend:
+
+```bash
+python -m unittest backend.test_main -v
 ```

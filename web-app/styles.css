@@ -50,7 +50,8 @@ label.checkbox {
 }
 
 input[type="file"],
-input[type="number"] {
+input[type="number"],
+input[type="text"] {
   width: 100%;
   padding: 10px;
   border: 1px solid #b8c0cf;
@@ -142,4 +143,29 @@ textarea {
 summary {
   cursor: pointer;
   font-weight: 700;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.mode-switch button {
+  background: #e9edf5;
+  color: #172033;
+}
+
+.mode-switch button.active {
+  background: #2457d6;
+  color: white;
+}
+
+#aiPanel {
+  display: grid;
+  gap: 12px;
+}
+
+#aiPanel[hidden] {
+  display: none;
 }
