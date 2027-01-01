@@ -88,6 +88,33 @@ export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 
   return result;
 }
 
+export function fallbackSettings(gray) {
+  let darkPixels = 0;
+  for (const value of gray) {
+    if (value < 200) darkPixels += 1;
+  }
+  const complex = gray.length > 0 && darkPixels / gray.length > 0.35;
+  return {
+    maxPasses: complex ? 8 : 12,
+    whiteLevel: complex ? 235 : 255,
+    blackLevel: 0,
+    strength: 1,
+    hatchSpacing: 0.8,
+    plotWidth: 220,
+    plotHeight: 220,
+    threshold: 128,
+    edge: complex ? 0 : 25,
+    autocontrast: true,
+    includeContours: !complex,
+    smoothContours: true,
+    penUp: 10,
+    penDown: 0,
+    feed: 1500,
+    travelFeed: 3000,
+    margin: 5,
+  };
+}
+
 export function buildPassMasks(gray, whiteLevel, blackLevel, passes, strength = 1) {
   const required = requiredPasses(gray, whiteLevel, blackLevel, passes, strength);
   const masks = Array.from({ length: passes }, () => new Uint8Array(gray.length));
