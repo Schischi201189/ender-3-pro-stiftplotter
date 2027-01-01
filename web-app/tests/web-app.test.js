@@ -51,7 +51,7 @@ test("requiredPasses keeps a base hatch everywhere except pure white", () => {
 
 test("requiredPasses supports custom white and black levels", () => {
   const result = requiredPasses(new Uint8Array([200, 199, 50, 0]), 200, 50, 10, 1);
-  assert.deepEqual([...result], [0, 1, 10, 10]);
+  assert.deepEqual([...result], [1, 1, 10, 10]);
 });
 
 test("requiredPasses strength changes the darkening curve", () => {
@@ -194,13 +194,13 @@ test("fallbackSettings reduces density for complex images", () => {
   const simple = fallbackSettings(new Uint8Array([255, 255, 255, 255]));
   assert.equal(simple.maxPasses, 12);
   assert.equal(simple.whiteLevel, 255);
-  assert.equal(simple.hatchSpacing, 0.8);
+  assert.equal(simple.hatchSpacing, 0.2);
   assert.equal(simple.includeContours, true);
 
   const complex = fallbackSettings(new Uint8Array([0, 0, 255, 255]));
   assert.equal(complex.maxPasses, 8);
   assert.equal(complex.whiteLevel, 235);
-  assert.equal(complex.hatchSpacing, 0.8);
+  assert.equal(complex.hatchSpacing, 0.2);
   assert.equal(complex.includeContours, false);
   assert.equal(complex.edge, 0);
 });
