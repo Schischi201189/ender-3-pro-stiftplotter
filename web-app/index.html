@@ -9,7 +9,7 @@
   <body>
     <main class="app">
       <h1>Ender 3 Pro Stiftplotter</h1>
-      <p>Farbbild hochladen, Stiftwege prüfen und G-code für den Stiftplotter erzeugen.</p>
+      <p>Farbbild hochladen, Schraffur prüfen und G-code für den Stiftplotter erzeugen.</p>
 
       <section class="panel">
         <label for="imageInput">Bild auswählen</label>
@@ -18,23 +18,32 @@
       </section>
 
       <section class="panel controls">
-        <h2>Bild und Konturen</h2>
-        <label for="threshold">Schwellwert <output id="thresholdValue">128</output></label>
-        <input id="threshold" type="range" min="1" max="255" value="128">
-        <label class="checkbox"><input id="autocontrast" type="checkbox" checked> Automatischer Kontrast</label>
-        <label for="edge">Konturverstärkung <output id="edgeValue">25</output></label>
-        <input id="edge" type="range" min="0" max="100" value="25">
-        <p class="hint">Die Mehrfachzüge werden automatisch nach Dunkelheit erzeugt: helle Bereiche einmal, dunklere Bereiche öfter.</p>
+        <h2>Automatische Schraffur</h2>
+        <label for="maxPasses">Abstufungen <output id="maxPassesValue">5</output></label>
+        <input id="maxPasses" type="range" min="2" max="10" value="5">
+        <label for="whiteLevel">Weiß ab <output id="whiteLevelValue">255</output></label>
+        <input id="whiteLevel" type="range" min="1" max="255" value="255">
+        <label for="blackLevel">Schwarz ab <output id="blackLevelValue">0</output></label>
+        <input id="blackLevel" type="range" min="0" max="254" value="0">
+        <label for="strength">Stärke <output id="strengthValue">1.0</output></label>
+        <input id="strength" type="range" min="0.5" max="2" step="0.1" value="1">
+        <label for="hatchSpacing">Linienabstand (mm) <output id="hatchSpacingValue">1.0</output></label>
+        <input id="hatchSpacing" type="range" min="0.3" max="3" step="0.1" value="1">
+        <p class="hint">Komplett weiß bleibt ohne Linie. Alle anderen Bereiche bekommen eine Grund-Schraffur; dunklere Bereiche werden in weiteren Durchgängen abgedunkelt.</p>
 
         <details>
-          <summary>Plotter-Einstellungen</summary>
+          <summary>Feineinstellungen für Konturen und Plotter</summary>
           <div class="settings-grid">
+            <label for="threshold">Kontur-Schwellwert <input id="threshold" type="number" min="1" max="255" value="128"></label>
+            <label for="edge">Konturverstärkung <input id="edge" type="number" min="0" max="100" value="25"></label>
             <label for="penUp">Stift hoch (mm)<input id="penUp" type="number" min="0.5" max="250" step="0.1" value="10"></label>
             <label for="penDown">Stift runter (mm)<input id="penDown" type="number" min="0" max="249.5" step="0.1" value="0"></label>
             <label for="feed">Zeichenvorschub<input id="feed" type="number" min="1" step="100" value="1500"></label>
             <label for="travelFeed">Travel-Vorschub<input id="travelFeed" type="number" min="1" step="100" value="3000"></label>
             <label for="margin">Rand (mm)<input id="margin" type="number" min="0" max="100" step="1" value="5"></label>
           </div>
+          <label class="checkbox"><input id="autocontrast" type="checkbox" checked> Automatischer Kontrast</label>
+          <label class="checkbox"><input id="includeContours" type="checkbox" checked> Konturen mitplotten</label>
           <p class="hint">Plotfläche: 220 × 220 mm. Miss die tatsächlichen Stiftpositionen deines Plotters.</p>
         </details>
       </section>
@@ -45,7 +54,7 @@
           <canvas id="originalPreview" width="320" height="240"></canvas>
         </div>
         <div class="panel">
-          <h2>Vorschau der Stiftwege</h2>
+          <h2>Vorschau der Schraffur</h2>
           <canvas id="processedPreview" width="600" height="600"></canvas>
         </div>
       </section>

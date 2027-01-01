@@ -68,19 +68,28 @@ export function thresholdImage(gray, threshold) {
   return mask;
 }
 
-export function requiredPasses(gray, threshold, passes) {
+export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 1) {
+  if (whiteLevel <= blackLevel) {
+    throw new Error("Der Weiß-Wert muss größer als der Schwarz-Wert sein.");
+  }
   const result = new Uint8Array(gray.length);
   for (let index = 0; index < gray.length; index += 1) {
-    if (gray[index] < threshold) {
-      const ratio = (threshold - gray[index]) / Math.max(1, threshold);
-      result[index] = clamp(Math.ceil(ratio * passes), 1, passes);
+    const value = gray[index];
+    if (value >= whiteLevel) {
+      result[index] = 0;
+    } else if (value <= blackLevel) {
+      result[index] = passes;
+    } else {
+      const ratio = (whiteLevel - value) / (whiteLevel - blackLevel);
+      const adjusted = Math.pow(ratio, strength);
+      result[index] = clamp(Math.ceil(adjusted * passes), 1, passes);
     }
   }
   return result;
 }
 
-export function buildPassMasks(gray, threshold, passes) {
-  const required = requiredPasses(gray, threshold, passes);
+export function buildPassMasks(gray, whiteLevel, blackLevel, passes, strength = 1) {
+  const required = requiredPasses(gray, whiteLevel, blackLevel, passes, strength);
   const masks = Array.from({ length: passes }, () => new Uint8Array(gray.length));
   for (let index = 0; index < gray.length; index += 1) {
     for (let level = 1; level <= required[index]; level += 1) {
@@ -88,6 +97,22 @@ export function buildPassMasks(gray, threshold, passes) {
     }
   }
   return masks;
+}
+
+export function hatchMask(mask, width, height, spacingPx) {
+  const paths = [];
+  const spacing = Math.max(1, Math.round(spacingPx));
+  for (let y = 0; y < height; y += spacing) {
+    let x = 0;
+    while (x < width) {
+      while (x < width && !mask[y * width + x]) x += 1;
+      if (x >= width) break;
+      const start = x;
+      while (x < width && mask[y * width + x]) x += 1;
+      paths.push([[start, y], [x, y]]);
+    }
+  }
+  return paths;
 }
 
 export function marchingSegments(mask, width, height) {
@@ -219,6 +244,13 @@ export function fitPaths(paths, plotWidth = 220, plotHeight = 220, margin = 5, f
     const newY = flipY ? offsetY + drawHeight - (y - minY) * scale : offsetY + (y - minY) * scale;
     return [newX, newY];
   }));
+}
+
+export function fitPathGroups(pathGroups, plotWidth = 220, plotHeight = 220, margin = 5, flipY = true) {
+  const allPaths = pathGroups.flat();
+  const fittedPaths = fitPaths(allPaths, plotWidth, plotHeight, margin, flipY);
+  let index = 0;
+  return pathGroups.map((group) => group.map(() => fittedPaths[index++]));
 }
 
 export function formatNumber(value) {
