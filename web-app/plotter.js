@@ -100,11 +100,11 @@ export function fallbackSettings(gray) {
   }
   const complex = gray.length > 0 && darkPixels / gray.length > 0.35;
   return {
-    maxPasses: complex ? 6 : 8,
-    whiteLevel: complex ? 220 : 240,
+    maxPasses: complex ? 8 : 12,
+    whiteLevel: complex ? 230 : 250,
     blackLevel: 0,
-    strength: 1,
-    hatchSpacing: 0.3,
+    strength: 1.5,
+    hatchSpacing: 0.2,
     plotWidth: 220,
     plotHeight: 220,
     threshold: 128,
