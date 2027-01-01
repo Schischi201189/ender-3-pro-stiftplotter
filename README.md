@@ -13,7 +13,10 @@ Die Web-App bietet:
 - Automatische Umwandlung von Farbbildern in Schwarz-Weiß.
 - Einstellbaren Schwellwert, automatischen Kontrast und Konturverstärkung.
 - Vorschau der tatsächlich geplanten Stiftwege.
-- Automatische Mehrfachzüge: helle Bereiche werden weniger oft, dunklere Bereiche öfter gezeichnet.
+- Automatische Schraffurebenen: komplett weiße Pixel bleiben ohne Linie; alle anderen Pixel erhalten eine Grund-Schraffur.
+- Dunklere Bereiche werden in weiteren Durchgängen über dieselben Linien gezeichnet und werden dadurch dunkler.
+- Einstellbare Abstufungen (2–10), Weiß-/Schwarz-Grenzen, Stärke und Linienabstand.
+- Optionales Mitplotten der Konturen.
 - Rückmeldungen „Passt so“, „Zu wenig Konturen“, „Zu dunkel“ und „Zu hell“.
 - Lokales Lernen der Vorlieben im Browser für spätere Bilder.
 - G-code-Erstellung erst nach positiver Vorschau und Download als `.gcode`-Datei.
@@ -41,7 +44,7 @@ Eine direkte OneDrive-Integration über Microsoft Graph ist nicht enthalten. Je 
 
 ### Lernverhalten
 
-Die App speichert Schwellwert, automatischen Kontrast und Konturverstärkung im `localStorage` des Browsers. Negative Rückmeldungen passen diese Startwerte an; „Passt so“ speichert die aktuelle Einstellung. Es gibt keine Cloud-KI und keine Bildübertragung.
+Die App speichert Schraffur-Ebenen, Weiß-/Schwarz-Grenzen, Stärke, Linienabstand und Kontur-Einstellungen im `localStorage` des Browsers. Negative Rückmeldungen passen diese Startwerte an; „Passt so“ speichert die aktuelle Einstellung. Es gibt keine Cloud-KI und keine Bildübertragung.
 
 ## Pydroid 3 auf Android
 
