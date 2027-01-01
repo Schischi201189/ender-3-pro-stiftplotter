@@ -15,7 +15,7 @@ Erstelle eine Browser-Web-App mit dem Namen **Ender 3 Pro Stiftplotter**. Die Ap
 - Das Backend akzeptiert PNG oder JPG und gibt empirische Einstellungen als JSON zurück.
 - Die KI kann Schraffur, Bildgröße, Konturen, Stiftpositionen, Vorschübe und Rand vorschlagen.
 - Der Benutzer kann optional eine Anweisung mitgeben; in der Ein-Knopf-Version ist sie leer.
-- Wenn das Backend nicht erreichbar ist oder die Datei kein PNG/JPG ist, verwendet die App sichere, bildabhängige Standardwerte. Bei komplexen Fotos werden weniger Durchgänge, ein größerer Linienabstand und keine zusätzlichen Konturen verwendet.
+- Für alle Bilder wird derselbe Linienabstand von **0,8 mm** verwendet. Bei komplexen Fotos werden zusätzliche Konturen deaktiviert; die Anzahl der Schichten bleibt bildabhängig.
 - Es wird kein lokales KI-Modell heruntergeladen oder gestartet.
 - `MISTRAL_API_KEY` wird ausschließlich serverseitig verwendet und nicht im Browser oder Repository gespeichert.
 

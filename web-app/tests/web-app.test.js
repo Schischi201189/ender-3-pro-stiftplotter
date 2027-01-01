@@ -192,14 +192,15 @@ test("smoothClosedPath rounds closed contours", () => {
 
 test("fallbackSettings reduces density for complex images", () => {
   const simple = fallbackSettings(new Uint8Array([255, 255, 255, 255]));
-  assert.equal(simple.maxPasses, 8);
+  assert.equal(simple.maxPasses, 12);
   assert.equal(simple.whiteLevel, 255);
+  assert.equal(simple.hatchSpacing, 0.8);
   assert.equal(simple.includeContours, true);
 
   const complex = fallbackSettings(new Uint8Array([0, 0, 255, 255]));
-  assert.equal(complex.maxPasses, 4);
+  assert.equal(complex.maxPasses, 8);
   assert.equal(complex.whiteLevel, 235);
-  assert.equal(complex.hatchSpacing, 2);
+  assert.equal(complex.hatchSpacing, 0.8);
   assert.equal(complex.includeContours, false);
   assert.equal(complex.edge, 0);
 });
