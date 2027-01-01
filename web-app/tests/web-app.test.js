@@ -44,9 +44,9 @@ test("thresholdImage creates the expected mask", () => {
   assert.deepEqual([...thresholdImage(new Uint8Array([127, 128, 129]), 128)], [1, 0, 0]);
 });
 
-test("requiredPasses keeps a base hatch everywhere except pure white", () => {
+test("requiredPasses keeps a base hatch everywhere except near-white", () => {
   const result = requiredPasses(new Uint8Array([255, 254, 128, 0]), 255, 0, 5, 1);
-  assert.deepEqual([...result], [0, 1, 3, 5]);
+  assert.deepEqual([...result], [0, 0, 2, 5]);
 });
 
 test("requiredPasses supports custom white and black levels", () => {
@@ -56,15 +56,15 @@ test("requiredPasses supports custom white and black levels", () => {
 
 test("requiredPasses strength changes the darkening curve", () => {
   const gray = new Uint8Array([128]);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 1)[0], 3);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 2)[0], 2);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 0.5)[0], 4);
+  assert.equal(requiredPasses(gray, 255, 0, 5, 1)[0], 2);
+  assert.equal(requiredPasses(gray, 255, 0, 5, 2)[0], 1);
+  assert.equal(requiredPasses(gray, 255, 0, 5, 0.5)[0], 3);
 });
 
 test("buildPassMasks creates cumulative hatch layers", () => {
   const masks = buildPassMasks(new Uint8Array([255, 128, 0]), 255, 0, 3, 1);
   assert.deepEqual([...masks[0]], [0, 1, 1]);
-  assert.deepEqual([...masks[1]], [0, 1, 1]);
+  assert.deepEqual([...masks[1]], [0, 0, 1]);
   assert.deepEqual([...masks[2]], [0, 0, 1]);
 });
 
@@ -78,6 +78,17 @@ test("hatchMask creates line runs inside each mask", () => {
   assert.deepEqual(paths[0], [[0, 0], [2, 0]]);
   assert.deepEqual(paths[1], [[3, 0], [4, 0]]);
   assert.deepEqual(paths[2], [[1, 1], [4, 1]]);
+});
+
+test("hatchMask offsets passes to avoid overlap", () => {
+  const mask = new Uint8Array(16).fill(1);
+  const paths0 = hatchMask(mask, 4, 4, 2, 0, 2);
+  const paths1 = hatchMask(mask, 4, 4, 2, 1, 2);
+  // Pass 0 startet bei y=0, Pass 1 bei y=1 (versetzt)
+  const ys0 = paths0.map(p => p[0][1]);
+  const ys1 = paths1.map(p => p[0][1]);
+  assert.ok(ys0.includes(0));
+  assert.ok(ys1.includes(1));
 });
 
 test("traceContours closes a single pixel contour", () => {
@@ -153,7 +164,7 @@ test("grayscale image pipeline creates G-code with automatic hatch layers", () =
     for (let x = 5; x < 15; x += 1) gray[y * width + x] = 40;
   }
   const masks = buildPassMasks(gray, 255, 0, 5, 1);
-  const pathGroups = masks.map((mask) => hatchMask(mask, width, height, 2));
+  const pathGroups = masks.map((mask, i) => hatchMask(mask, width, height, 2, i, masks.length));
   const contourPaths = traceContours(thresholdImage(gray, 128), width, height);
   if (contourPaths.length > 0) pathGroups.push(contourPaths);
   const fittedGroups = fitPathGroups(pathGroups);
@@ -169,8 +180,8 @@ test("grayscale image pipeline creates G-code with automatic hatch layers", () =
 
 test("requiredPasses supports more than ten gradations", () => {
   const gray = new Uint8Array([128]);
-  assert.equal(requiredPasses(gray, 255, 0, 16, 1)[0], 8);
-  assert.equal(requiredPasses(gray, 255, 0, 20, 1)[0], 10);
+  assert.equal(requiredPasses(gray, 255, 0, 16, 1)[0], 4);
+  assert.equal(requiredPasses(gray, 255, 0, 20, 1)[0], 5);
 });
 
 test("fitPathGroups supports a custom image size", () => {
@@ -192,15 +203,15 @@ test("smoothClosedPath rounds closed contours", () => {
 
 test("fallbackSettings reduces density for complex images", () => {
   const simple = fallbackSettings(new Uint8Array([255, 255, 255, 255]));
-  assert.equal(simple.maxPasses, 12);
-  assert.equal(simple.whiteLevel, 255);
-  assert.equal(simple.hatchSpacing, 0.2);
+  assert.equal(simple.maxPasses, 8);
+  assert.equal(simple.whiteLevel, 240);
+  assert.equal(simple.hatchSpacing, 0.3);
   assert.equal(simple.includeContours, true);
 
   const complex = fallbackSettings(new Uint8Array([0, 0, 255, 255]));
-  assert.equal(complex.maxPasses, 8);
-  assert.equal(complex.whiteLevel, 235);
-  assert.equal(complex.hatchSpacing, 0.2);
+  assert.equal(complex.maxPasses, 6);
+  assert.equal(complex.whiteLevel, 220);
+  assert.equal(complex.hatchSpacing, 0.3);
   assert.equal(complex.includeContours, false);
   assert.equal(complex.edge, 0);
 });

@@ -75,17 +75,18 @@ export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 
   const result = new Uint8Array(gray.length);
   for (let index = 0; index < gray.length; index += 1) {
     const value = gray[index];
-    if (value >= 255) {
-      // Nur komplett weiße Pixel bekommen keine Linie
+    if (value >= 250) {
+      // Nahezu weiße Pixel bekommen keine Linie
       result[index] = 0;
     } else if (value >= whiteLevel) {
-      // Helle Areas bekommen mindestens 1 Pass fuer zusammenhaengendes Bild
+      // Helle Areas bekommen 1 Pass (duenne Grund-Schraffur)
       result[index] = 1;
     } else if (value <= blackLevel) {
       result[index] = passes;
     } else {
       const ratio = (whiteLevel - value) / (whiteLevel - blackLevel);
-      const adjusted = Math.pow(ratio, strength);
+      // Quadratische Verteilung: helle Areas bekommen weniger Passes
+      const adjusted = Math.pow(ratio, strength * 2);
       result[index] = clamp(Math.ceil(adjusted * passes), 1, passes);
     }
   }
@@ -99,11 +100,11 @@ export function fallbackSettings(gray) {
   }
   const complex = gray.length > 0 && darkPixels / gray.length > 0.35;
   return {
-    maxPasses: complex ? 8 : 12,
-    whiteLevel: complex ? 235 : 255,
+    maxPasses: complex ? 6 : 8,
+    whiteLevel: complex ? 220 : 240,
     blackLevel: 0,
     strength: 1,
-    hatchSpacing: 0.2,
+    hatchSpacing: 0.3,
     plotWidth: 220,
     plotHeight: 220,
     threshold: 128,
@@ -130,10 +131,13 @@ export function buildPassMasks(gray, whiteLevel, blackLevel, passes, strength = 
   return masks;
 }
 
-export function hatchMask(mask, width, height, spacingPx) {
+export function hatchMask(mask, width, height, spacingPx, passIndex = 0, totalPasses = 1) {
   const paths = [];
   const spacing = Math.max(1, Math.round(spacingPx));
-  for (let y = 0; y < height; y += spacing) {
+  // Versetze jede Pass-Ebene um einen Bruchteil des Abstands
+  // Damit überlagern sich Passes nicht, sondern füllen Lücken
+  const offset = totalPasses > 1 ? Math.round((passIndex / totalPasses) * spacing) : 0;
+  for (let y = offset; y < height; y += spacing) {
     let x = 0;
     while (x < width) {
       while (x < width && !mask[y * width + x]) x += 1;
