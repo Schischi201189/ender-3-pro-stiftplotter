@@ -47,6 +47,13 @@ const feedbackLight = document.getElementById("feedbackLight");
 const downloadButton = document.getElementById("downloadButton");
 const gcodeOutput = document.getElementById("gcodeOutput");
 const status = document.getElementById("status");
+const manualModeButton = document.getElementById("manualModeButton");
+const aiModeButton = document.getElementById("aiModeButton");
+const aiPanel = document.getElementById("aiPanel");
+const aiInstructionInput = document.getElementById("aiInstruction");
+const aiSuggestButton = document.getElementById("aiSuggestButton");
+const aiReason = document.getElementById("aiReason");
+const aiApiUrl = (window.STIFTPLOTTER_CONFIG && window.STIFTPLOTTER_CONFIG.aiApiUrl) || "http://localhost:8001";
 
 const state = {
   gray: null,
@@ -321,6 +328,77 @@ function generate() {
   }
 }
 
+function setNumericInput(input, value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return;
+  const min = input.min === "" ? -Infinity : Number(input.min);
+  const max = input.max === "" ? Infinity : Number(input.max);
+  input.value = String(Math.min(max, Math.max(min, numeric)));
+}
+
+function applyAISuggestions(suggestions) {
+  setNumericInput(maxPassesInput, suggestions.maxPasses);
+  setNumericInput(whiteLevelInput, suggestions.whiteLevel);
+  setNumericInput(blackLevelInput, suggestions.blackLevel);
+  setNumericInput(strengthInput, suggestions.strength);
+  setNumericInput(hatchSpacingInput, suggestions.hatchSpacing);
+  setNumericInput(plotWidthInput, suggestions.plotWidth);
+  setNumericInput(plotHeightInput, suggestions.plotHeight);
+  setNumericInput(thresholdInput, suggestions.threshold);
+  setNumericInput(edgeInput, suggestions.edge);
+  if (typeof suggestions.autocontrast === "boolean") autocontrastInput.checked = suggestions.autocontrast;
+  if (typeof suggestions.includeContours === "boolean") includeContoursInput.checked = suggestions.includeContours;
+  if (typeof suggestions.smoothContours === "boolean") smoothContoursInput.checked = suggestions.smoothContours;
+  setNumericInput(penUpInput, suggestions.penUp);
+  setNumericInput(penDownInput, suggestions.penDown);
+  setNumericInput(feedInput, suggestions.feed);
+  setNumericInput(travelFeedInput, suggestions.travelFeed);
+  setNumericInput(marginInput, suggestions.margin);
+  updateValueLabels();
+  savePreferences();
+  updatePreview();
+  aiReason.textContent = suggestions.reason || "";
+}
+
+function setMode(mode) {
+  const aiMode = mode === "ai";
+  aiPanel.hidden = !aiMode;
+  manualModeButton.classList.toggle("active", !aiMode);
+  aiModeButton.classList.toggle("active", aiMode);
+  setStatus(aiMode ? "KI-Modus: Bild auswählen und Einstellungen vorschlagen." : "Manueller Modus.");
+}
+
+async function requestAISettings() {
+  const file = imageInput.files[0];
+  if (!file || !state.gray) {
+    setStatus("Bitte zuerst ein Bild auswählen.", true);
+    return;
+  }
+  if (!/\.(png|jpe?g)$/i.test(file.name)) {
+    setStatus("Für die KI werden PNG oder JPG benötigt.", true);
+    return;
+  }
+  aiSuggestButton.disabled = true;
+  setStatus("KI analysiert das Bild …");
+  try {
+    const formData = new FormData();
+    formData.append("image", file);
+    formData.append("instruction", aiInstructionInput.value);
+    const response = await fetch(`${aiApiUrl}/api/ai-settings`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || `Backend-Fehler ${response.status}`);
+    applyAISuggestions(data);
+    setStatus("KI-Einstellungen übernommen. Bitte Vorschau prüfen.");
+  } catch (error) {
+    setStatus(`KI-Fehler: ${error.message}`, true);
+  } finally {
+    aiSuggestButton.disabled = false;
+  }
+}
+
 imageInput.addEventListener("change", () => loadFile(imageInput.files[0]));
 for (const input of [
   maxPassesInput,
@@ -355,6 +433,10 @@ generateButton.addEventListener("click", () => {
 feedbackContours.addEventListener("click", () => learn("contours"));
 feedbackDark.addEventListener("click", () => learn("dark"));
 feedbackLight.addEventListener("click", () => learn("light"));
+
+manualModeButton.addEventListener("click", () => setMode("manual"));
+aiModeButton.addEventListener("click", () => setMode("ai"));
+aiSuggestButton.addEventListener("click", requestAISettings);
 
 applyPreferences();
 updateValueLabels();

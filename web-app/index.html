@@ -11,6 +11,19 @@
       <h1>Ender 3 Pro Stiftplotter</h1>
       <p>Farbbild hochladen, Schraffur prüfen und G-code für den Stiftplotter erzeugen.</p>
 
+      <div class="mode-switch" role="group" aria-label="Modus">
+        <button id="manualModeButton" type="button" class="active">Manuell</button>
+        <button id="aiModeButton" type="button">KI-automatisch</button>
+      </div>
+
+      <section id="aiPanel" class="panel" hidden>
+        <h2>KI-automatisch</h2>
+        <label for="aiInstruction">Was soll die KI beachten? (optional)<input id="aiInstruction" type="text" placeholder="z. B. helle Schraffur, starke Konturen"></label>
+        <button id="aiSuggestButton" type="button">KI-Einstellungen vorschlagen</button>
+        <p id="aiReason" class="hint"></p>
+        <p class="hint">Für die KI werden PNG oder JPG benötigt. Das Bild wird an das konfigurierte Mistral-Backend gesendet.</p>
+      </section>
+
       <section class="panel">
         <label for="imageInput">Bild auswählen</label>
         <input id="imageInput" type="file" accept="image/png,image/jpeg,image/svg+xml">
@@ -79,6 +92,7 @@
       </div>
       <textarea id="gcodeOutput" rows="12" readonly hidden></textarea>
     </main>
+    <script src="config.js"></script>
     <script type="module" src="app.js"></script>
   </body>
 </html>
