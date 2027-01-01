@@ -4,40 +4,27 @@ Erstelle eine Browser-Web-App mit dem Namen **Ender 3 Pro Stiftplotter**. Die Ap
 
 ## Ziel
 
-Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und bewertet sie. Erst nach positiver Rückmeldung wird G-code erstellt und zum Download angeboten. Die App steuert den Drucker nicht direkt.
+Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Vorschau der Stiftwege und bewertet sie. Erst nach positiver Rückmeldung wird G-code erstellt und zum Download angeboten. Die App steuert den Drucker nicht direkt.
 
-## Automatische Schraffur
+## Funktionen
 
 - Upload von PNG-, JPG- und SVG-Bildern direkt über das Gerät.
-- Automatische Umwandlung von Farbbildern in Graustufen.
-- Komplett weiße Pixel bleiben ohne Linie. Alle anderen Pixel erhalten mindestens einen Grund-Schraffurdurchgang.
-- `whiteLevel` bestimmt, ab welchem Grauwert eine Pixel als weiß gilt. Standard: `255`.
-- `blackLevel` bestimmt, ab welchem Grauwert die maximale Anzahl von Durchgängen erreicht ist. Standard: `0`.
-- Zwischen diesen Grenzen wird die Dunkelheit in `maxPasses` Abstufungen umgewandelt.
-- `maxPasses` ist von 2 bis 10 einstellbar; Standard: `5`.
-- `strength` verändert die Dunklungskurve von 0,5 bis 2,0; Standard: `1,0`.
-- Für jeden Grauwert gilt:
-  - Grauwert ≥ `whiteLevel`: 0 Durchgänge.
-  - Grauwert ≤ `blackLevel`: `maxPasses` Durchgänge.
-  - Dazwischen: mindestens 1 Durchgang, höchstens `maxPasses`; die Zahl steigt mit zunehmender Dunkelheit.
-- Jede Ebene erzeugt horizontale Schraffurlinien innerhalb ihrer Maske.
-- Höhere Ebenen sind Teilmengen der niedrigeren Ebenen. Dunklere Bereiche werden daher in weiteren Durchgängen über dieselben Linien gezeichnet und werden dunkler.
-- `hatchSpacing` steuert den Linienabstand in mm.
-- Alle Schraffurebenen und optionalen Konturen werden mit einer gemeinsamen Skalierung und Zentrierung transformiert, damit sich die Durchgänge exakt überlagern.
-- Konturen können optional mitgeplotet werden und besitzen separate Einstellungen für Schwellwert und Konturverstärkung.
-
-## Vorschau und Feedback
-
-- Die Vorschau zeigt die tatsächlich geplanten Schraffurlinien einschließlich der weiteren Dunklungsdurchgänge und optional der Konturen.
+- Automatische Umwandlung von Farbbildern in Schwarz-Weiß.
+- Einstellbarer Schwellwert, automatischer Kontrast und Konturverstärkung.
+- Vorschau der tatsächlich geplanten Stiftwege statt nur der Rohbild-Konvertierung.
+- Automatische Mehrfachzüge ohne manuellen Regler:
+  - Helle Bereiche werden einmal gezeichnet.
+  - Dunklere Bereiche werden entsprechend ihrer Dunkelheit öfter gezeichnet.
+  - Die Mehrfachzüge simulieren einen stärkeren Strich, ohne die tatsächliche Stiftdruckkraft zu verändern.
 - Rückmeldungsbuttons:
   - „Passt so – G-code erstellen“.
   - „Zu wenig Konturen“.
   - „Zu dunkel“.
   - „Zu hell“.
 - Einfaches lokales Lernen:
-  - Bewertungen und Einstellungen werden im `localStorage` des Browsers gespeichert.
-  - Negative Rückmeldungen passen die Startwerte für die nächste Vorschau an.
-  - Die gespeicherten Werte werden für spätere Bilder wiederverwendet.
+  - Bewertungen werden im `localStorage` des Browsers gespeichert.
+  - Negative Rückmeldungen passen Schwellwert und Konturverstärkung für die nächste Vorschau an.
+  - Die gespeicherten Werte werden für spätere Bilder als Startwerte verwendet.
   - Keine Cloud-KI und keine Bildübertragung.
 - G-code-Erstellung erst nach positiver Vorschau.
 - Download der erzeugten `.gcode`-Datei.
@@ -65,16 +52,14 @@ Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und b
 - Validierung aller Einstellungen und erzeugten Koordinaten.
 - SVG nur als Geometrie verarbeiten; keine Skripte oder externen Ressourcen laden.
 - Hinweise, dass der erste Test mit gehobenem Stift und ausgeschalteter Heizung durchgeführt werden muss.
-- Hinweis, dass wiederholte Durchgänge die tatsächliche Stiftdruckkraft nicht verändern, sondern den Strich durch mehr Linien optisch abdunkeln.
+- Hinweis, dass Mehrfachzüge die tatsächliche Stiftdruckkraft nicht verändern.
 
 ## Akzeptanzkriterien
 
-- Komplett weiße Bildbereiche bleiben ohne Stiftlinie.
-- Alle anderen Bildbereiche erhalten mindestens eine Grund-Schraffur.
-- Dunklere Bereiche werden automatisch in weiteren Durchgängen abgedunkelt.
-- Anzahl der Abstufungen, Weiß-/Schwarz-Grenzen, Stärke und Linienabstand sind einstellbar.
-- Die Vorschau zeigt die tatsächlichen Schraffurlinien.
-- Die App speichert Bewertungen und Einstellungen lokal und nutzt sie für spätere Bilder.
+- Farbbilder aus PNG und JPG werden automatisch in Schwarz-Weiß umgewandelt.
+- Die Vorschau zeigt die geplanten Stiftwege einschließlich automatischer Mehrfachzüge.
+- Der Benutzer kann die Vorschau mit vier klaren Rückmeldungen bewerten.
+- Die App speichert die Bewertungen lokal und nutzt sie für spätere Bilder als Startwerte.
 - G-code wird erst nach positiver Rückmeldung erstellt.
 - Der Download enthält gültigen G-code ohne Heizungs- oder Extruderbefehle.
 - Ungültige Dateien und unsichere Einstellungen werden mit verständlichen Fehlermeldungen abgelehnt.

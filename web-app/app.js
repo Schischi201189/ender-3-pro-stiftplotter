@@ -2,34 +2,24 @@ import {
   autoContrast,
   buildPassMasks,
   clamp,
-  fitPathGroups,
+  fitPaths,
   generateGcode as createGcode,
-  hatchMask,
   sobelEnhance,
-  thresholdImage,
   toGrayscale,
   traceContours,
   validateSettings,
 } from "./plotter.js";
 
-const PREFERENCES_KEY = "stiftplotter.preferences.v2";
+const MAX_PASSES = 5;
+const PREFERENCES_KEY = "stiftplotter.preferences.v1";
 const PLOT_SIZE = 220;
 
 const imageInput = document.getElementById("imageInput");
-const maxPassesInput = document.getElementById("maxPasses");
-const maxPassesValue = document.getElementById("maxPassesValue");
-const whiteLevelInput = document.getElementById("whiteLevel");
-const whiteLevelValue = document.getElementById("whiteLevelValue");
-const blackLevelInput = document.getElementById("blackLevel");
-const blackLevelValue = document.getElementById("blackLevelValue");
-const strengthInput = document.getElementById("strength");
-const strengthValue = document.getElementById("strengthValue");
-const hatchSpacingInput = document.getElementById("hatchSpacing");
-const hatchSpacingValue = document.getElementById("hatchSpacingValue");
 const thresholdInput = document.getElementById("threshold");
+const thresholdValue = document.getElementById("thresholdValue");
 const autocontrastInput = document.getElementById("autocontrast");
 const edgeInput = document.getElementById("edge");
-const includeContoursInput = document.getElementById("includeContours");
+const edgeValue = document.getElementById("edgeValue");
 const penUpInput = document.getElementById("penUp");
 const penDownInput = document.getElementById("penDown");
 const feedInput = document.getElementById("feed");
@@ -61,11 +51,8 @@ function setStatus(message, isError = false) {
 }
 
 function updateValueLabels() {
-  maxPassesValue.textContent = maxPassesInput.value;
-  whiteLevelValue.textContent = whiteLevelInput.value;
-  blackLevelValue.textContent = blackLevelInput.value;
-  strengthValue.textContent = Number(strengthInput.value).toFixed(1);
-  hatchSpacingValue.textContent = Number(hatchSpacingInput.value).toFixed(1);
+  thresholdValue.textContent = thresholdInput.value;
+  edgeValue.textContent = edgeInput.value;
 }
 
 function readPreferences() {
@@ -78,15 +65,9 @@ function readPreferences() {
 
 function savePreferences() {
   const preferences = {
-    maxPasses: Number(maxPassesInput.value),
-    whiteLevel: Number(whiteLevelInput.value),
-    blackLevel: Number(blackLevelInput.value),
-    strength: Number(strengthInput.value),
-    hatchSpacing: Number(hatchSpacingInput.value),
     threshold: Number(thresholdInput.value),
     edge: Number(edgeInput.value),
     autocontrast: autocontrastInput.checked,
-    includeContours: includeContoursInput.checked,
   };
   try {
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
@@ -97,15 +78,9 @@ function savePreferences() {
 
 function applyPreferences() {
   const preferences = readPreferences();
-  if (Number.isFinite(preferences.maxPasses)) maxPassesInput.value = preferences.maxPasses;
-  if (Number.isFinite(preferences.whiteLevel)) whiteLevelInput.value = preferences.whiteLevel;
-  if (Number.isFinite(preferences.blackLevel)) blackLevelInput.value = preferences.blackLevel;
-  if (Number.isFinite(preferences.strength)) strengthInput.value = preferences.strength;
-  if (Number.isFinite(preferences.hatchSpacing)) hatchSpacingInput.value = preferences.hatchSpacing;
   if (Number.isFinite(preferences.threshold)) thresholdInput.value = preferences.threshold;
   if (Number.isFinite(preferences.edge)) edgeInput.value = preferences.edge;
   if (typeof preferences.autocontrast === "boolean") autocontrastInput.checked = preferences.autocontrast;
-  if (typeof preferences.includeContours === "boolean") includeContoursInput.checked = preferences.includeContours;
 }
 
 function setControlsEnabled(enabled) {
@@ -134,8 +109,7 @@ function drawPathPreview(pathGroups) {
   context.lineCap = "round";
   context.lineJoin = "round";
   pathGroups.forEach((paths, passIndex) => {
-    const alpha = Math.min(0.95, 0.28 + passIndex * 0.12);
-    context.strokeStyle = `rgba(0, 0, 0, ${alpha})`;
+    context.strokeStyle = `rgba(0, 0, 0, ${0.28 + passIndex * 0.12})`;
     for (const path of paths) {
       context.beginPath();
       path.forEach(([x, y], index) => {
@@ -149,47 +123,28 @@ function drawPathPreview(pathGroups) {
   });
 }
 
-function hatchSpacingPixels() {
-  const margin = Number(marginInput.value);
-  const maxDrawWidth = PLOT_SIZE - 2 * margin;
-  const maxDrawHeight = PLOT_SIZE - 2 * margin;
-  const scale = Math.min(maxDrawWidth / state.width, maxDrawHeight / state.height);
-  return Math.max(1, Math.round(Number(hatchSpacingInput.value) / scale));
-}
-
 function updatePreview() {
   if (!state.gray) return;
   state.pathGroups = [];
   invalidateGcode();
   try {
-    let toneGray = state.gray;
-    if (autocontrastInput.checked) toneGray = autoContrast(toneGray);
-    const passes = Number(maxPassesInput.value);
-    const masks = buildPassMasks(
-      toneGray,
-      Number(whiteLevelInput.value),
-      Number(blackLevelInput.value),
-      passes,
-      Number(strengthInput.value),
-    );
-    const spacingPx = hatchSpacingPixels();
-    const pathGroups = masks.map((mask) => hatchMask(mask, state.width, state.height, spacingPx));
-    if (includeContoursInput.checked) {
-      let contourGray = toneGray;
-      const edgeAmount = Number(edgeInput.value) / 100;
-      if (edgeAmount > 0) contourGray = sobelEnhance(contourGray, state.width, state.height, edgeAmount);
-      const contourMask = thresholdImage(contourGray, Number(thresholdInput.value));
-      const contourPaths = traceContours(contourMask, state.width, state.height);
-      if (contourPaths.length > 0) pathGroups.push(contourPaths);
-    }
+    let working = state.gray;
+    if (autocontrastInput.checked) working = autoContrast(working);
+    const edgeAmount = Number(edgeInput.value) / 100;
+    if (edgeAmount > 0) working = sobelEnhance(working, state.width, state.height, edgeAmount);
+    const masks = buildPassMasks(working, Number(thresholdInput.value), MAX_PASSES);
+    const pathGroups = masks.map((mask) => {
+      const paths = traceContours(mask, state.width, state.height);
+      if (paths.length === 0) return [];
+      return fitPaths(paths, PLOT_SIZE, PLOT_SIZE, Number(marginInput.value), true);
+    });
     if (pathGroups.every((paths) => paths.length === 0)) {
       throw new Error("Keine Stiftwege erzeugt. Bild oder Einstellungen prüfen.");
     }
-    const fittedGroups = fitPathGroups(pathGroups, PLOT_SIZE, PLOT_SIZE, Number(marginInput.value), true);
-    state.pathGroups = fittedGroups;
-    drawPathPreview(fittedGroups);
+    state.pathGroups = pathGroups;
+    drawPathPreview(pathGroups);
     setControlsEnabled(true);
-    setStatus("Vorschau aktualisiert. Bitte die Schraffur prüfen.");
+    setStatus("Vorschau aktualisiert. Bitte die Stiftwege prüfen.");
   } catch (error) {
     state.pathGroups = [];
     setControlsEnabled(false);
@@ -240,18 +195,16 @@ function loadFile(file) {
 function learn(type) {
   let newThreshold = Number(thresholdInput.value);
   let newEdge = Number(edgeInput.value);
-  let newStrength = Number(strengthInput.value);
   if (type === "contours") {
     newEdge = clamp(newEdge + 15, 0, 100);
     newThreshold = clamp(newThreshold + 10, 1, 255);
   } else if (type === "dark") {
-    newStrength = clamp(newStrength + 0.1, 0.5, 2);
+    newThreshold = clamp(newThreshold - 15, 1, 255);
   } else if (type === "light") {
-    newStrength = clamp(newStrength - 0.1, 0.5, 2);
+    newThreshold = clamp(newThreshold + 15, 1, 255);
   }
   thresholdInput.value = newThreshold;
   edgeInput.value = newEdge;
-  strengthInput.value = newStrength.toFixed(1);
   updateValueLabels();
   savePreferences();
   updatePreview();
@@ -290,23 +243,13 @@ function generate() {
 }
 
 imageInput.addEventListener("change", () => loadFile(imageInput.files[0]));
-for (const input of [
-  maxPassesInput,
-  whiteLevelInput,
-  blackLevelInput,
-  strengthInput,
-  hatchSpacingInput,
-  thresholdInput,
-  edgeInput,
-]) {
+for (const input of [thresholdInput, edgeInput]) {
   input.addEventListener("input", () => {
     updateValueLabels();
     schedulePreview();
   });
 }
-for (const input of [autocontrastInput, includeContoursInput]) {
-  input.addEventListener("change", schedulePreview);
-}
+autocontrastInput.addEventListener("change", schedulePreview);
 marginInput.addEventListener("input", schedulePreview);
 for (const input of [penUpInput, penDownInput, feedInput, travelFeedInput]) {
   input.addEventListener("input", () => {

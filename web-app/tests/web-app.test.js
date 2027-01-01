@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import {
   autoContrast,
   buildPassMasks,
-  fitPathGroups,
   fitPaths,
   formatNumber,
   generateGcode,
-  hatchMask,
   requiredPasses,
   sobelEnhance,
   thresholdImage,
@@ -42,40 +40,15 @@ test("thresholdImage creates the expected mask", () => {
   assert.deepEqual([...thresholdImage(new Uint8Array([127, 128, 129]), 128)], [1, 0, 0]);
 });
 
-test("requiredPasses keeps a base hatch everywhere except pure white", () => {
-  const result = requiredPasses(new Uint8Array([255, 254, 128, 0]), 255, 0, 5, 1);
-  assert.deepEqual([...result], [0, 1, 3, 5]);
+test("requiredPasses assigns more passes to darker pixels", () => {
+  const result = requiredPasses(new Uint8Array([0, 50, 99, 100]), 100, 3);
+  assert.deepEqual([...result], [3, 2, 1, 0]);
 });
 
-test("requiredPasses supports custom white and black levels", () => {
-  const result = requiredPasses(new Uint8Array([200, 199, 50, 0]), 200, 50, 10, 1);
-  assert.deepEqual([...result], [0, 1, 10, 10]);
-});
-
-test("requiredPasses strength changes the darkening curve", () => {
-  const gray = new Uint8Array([128]);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 1)[0], 3);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 2)[0], 2);
-  assert.equal(requiredPasses(gray, 255, 0, 5, 0.5)[0], 4);
-});
-
-test("buildPassMasks creates cumulative hatch layers", () => {
-  const masks = buildPassMasks(new Uint8Array([255, 128, 0]), 255, 0, 3, 1);
-  assert.deepEqual([...masks[0]], [0, 1, 1]);
-  assert.deepEqual([...masks[1]], [0, 1, 1]);
-  assert.deepEqual([...masks[2]], [0, 0, 1]);
-});
-
-test("hatchMask creates line runs inside each mask", () => {
-  const mask = new Uint8Array([
-    1, 1, 0, 1,
-    0, 1, 1, 1,
-  ]);
-  const paths = hatchMask(mask, 4, 2, 1);
-  assert.equal(paths.length, 3);
-  assert.deepEqual(paths[0], [[0, 0], [2, 0]]);
-  assert.deepEqual(paths[1], [[3, 0], [4, 0]]);
-  assert.deepEqual(paths[2], [[1, 1], [4, 1]]);
+test("buildPassMasks creates one mask per pass", () => {
+  const masks = buildPassMasks(new Uint8Array([0, 50, 255]), 100, 2);
+  assert.deepEqual([...masks[0]], [1, 1, 0]);
+  assert.deepEqual([...masks[1]], [1, 0, 0]);
 });
 
 test("traceContours closes a single pixel contour", () => {
@@ -94,17 +67,6 @@ test("fitPaths keeps coordinates inside the plot area", () => {
     assert.ok(x >= 5 && x <= 215);
     assert.ok(y >= 5 && y <= 215);
   }
-});
-
-test("fitPathGroups uses one shared transform for all hatch layers", () => {
-  const groups = [
-    [[[0, 0], [10, 0]]],
-    [[[0, 0], [5, 5]]],
-  ];
-  const fitted = fitPathGroups(groups, 220, 220, 5, true);
-  assert.equal(fitted[0][0][0][0], 5);
-  assert.equal(fitted[1][0][0][0], 5);
-  assert.ok(Math.abs(fitted[1][0][1][0] - 110) < 1e-6);
 });
 
 test("generateGcode contains drawing commands but no heater or extruder commands", () => {
@@ -143,19 +105,19 @@ test("validateSettings rejects unsafe values", () => {
   assert.throws(() => validateSettings({ ...settings, penUp: 0 }), /Stift/);
 });
 
-test("grayscale image pipeline creates G-code with automatic hatch layers", () => {
+test("grayscale image pipeline creates G-code with automatic passes", () => {
   const width = 20;
   const height = 20;
   const gray = new Uint8Array(width * height).fill(255);
   for (let y = 5; y < 15; y += 1) {
     for (let x = 5; x < 15; x += 1) gray[y * width + x] = 40;
   }
-  const masks = buildPassMasks(gray, 255, 0, 5, 1);
-  const pathGroups = masks.map((mask) => hatchMask(mask, width, height, 2));
-  const contourPaths = traceContours(thresholdImage(gray, 128), width, height);
-  if (contourPaths.length > 0) pathGroups.push(contourPaths);
-  const fittedGroups = fitPathGroups(pathGroups);
-  const gcode = generateGcode(fittedGroups, {
+  const masks = buildPassMasks(gray, 128, 5);
+  const pathGroups = masks.map((mask) => {
+    const paths = traceContours(mask, width, height);
+    return paths.length > 0 ? fitPaths(paths) : [];
+  });
+  const gcode = generateGcode(pathGroups, {
     penUp: 10,
     penDown: 0,
     feed: 1500,
