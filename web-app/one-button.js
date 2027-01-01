@@ -18,6 +18,7 @@ const aiApiUrl = (window.STIFTPLOTTER_CONFIG && window.STIFTPLOTTER_CONFIG.aiApi
 const imageInput = document.getElementById("imageInput");
 const originalPreview = document.getElementById("originalPreview");
 const processedPreview = document.getElementById("processedPreview");
+const previewButton = document.getElementById("previewButton");
 const generateButton = document.getElementById("generateButton");
 const downloadButton = document.getElementById("downloadButton");
 const status = document.getElementById("status");
@@ -70,8 +71,9 @@ function loadFile(file) {
         state.downloadUrl = null;
       }
       downloadButton.hidden = true;
+      previewButton.disabled = false;
       generateButton.disabled = false;
-      setStatus("Bild geladen. Klicke auf 'Automatisch G-code erstellen'.");
+      setStatus("Bild geladen. Klicke auf 'Vorschau generieren' oder 'G-code erstellen'.");
     };
     image.src = reader.result;
   };
@@ -112,6 +114,29 @@ function drawPreview(pathGroups, settings) {
   });
 }
 
+function analyzePreviewCanvas() {
+  const context = processedPreview.getContext("2d");
+  const size = processedPreview.width;
+  const imageData = context.getImageData(0, 0, size, size);
+  const data = imageData.data;
+  let totalBrightness = 0;
+  let darkPixels = 0;
+  let pixelCount = 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const brightness = (r + g + b) / 3;
+    totalBrightness += brightness;
+    if (brightness < 128) darkPixels += 1;
+    pixelCount += 1;
+  }
+
+  const avgBrightness = totalBrightness / pixelCount;
+  const darkRatio = darkPixels / pixelCount;
+
+  return { avgBrightness, darkRatio };
+}
+
 function buildPaths(settings) {
   let toneGray = state.gray;
   if (settings.autocontrast) toneGray = autoContrast(toneGray);
@@ -123,7 +148,9 @@ function buildPaths(settings) {
     settings.strength,
   );
   const spacingPx = hatchSpacingPixels(settings);
-  const pathGroups = masks.map((mask) => hatchMask(mask, state.width, state.height, spacingPx));
+  const pathGroups = masks.map((mask, passIndex) =>
+    hatchMask(mask, state.width, state.height, spacingPx, passIndex, masks.length)
+  );
   if (settings.includeContours) {
     let contourGray = toneGray;
     if (settings.edge > 0) {
@@ -170,74 +197,101 @@ async function requestAssessment(file) {
   return response.json();
 }
 
-function checkPreviewQuality(pathGroups) {
-  let totalPaths = 0;
-  let totalPoints = 0;
-  for (const paths of pathGroups) {
-    totalPaths += paths.length;
-    for (const path of paths) {
-      totalPoints += path.length;
-    }
-  }
-  if (totalPaths < 10) return { ok: false, reason: "Zu wenige Stiftwege" };
-  if (totalPaths > 100000) return { ok: false, reason: "Zu viele Stiftwege (zu komplex)" };
-  if (totalPoints / totalPaths < 2) return { ok: false, reason: "Stiftwege zu kurz" };
-  return { ok: true, paths: totalPaths, points: totalPoints };
-}
-
-function autoAdjustSettings(settings, qualityCheck) {
+function autoAdjustSettings(settings, previewStats) {
   const adjusted = { ...settings };
-  if (qualityCheck.reason === "Zu wenige Stiftwege") {
-    adjusted.maxPasses = Math.min(20, adjusted.maxPasses + 4);
-    adjusted.whiteLevel = Math.max(200, adjusted.whiteLevel - 20);
-    adjusted.threshold = Math.min(200, adjusted.threshold + 20);
-  } else if (qualityCheck.reason === "Zu viele Stiftwege (zu komplex)") {
-    adjusted.hatchSpacing = Math.min(2.0, adjusted.hatchSpacing * 1.5);
-    adjusted.maxPasses = Math.max(4, adjusted.maxPasses - 4);
-    adjusted.includeContours = false;
-  } else if (qualityCheck.reason === "Stiftwege zu kurz") {
-    adjusted.smoothContours = true;
+  const { avgBrightness, darkRatio } = previewStats;
+
+  // Ziel: Durchschnittliche Helligkeit zwischen 100-180, dunkler Anteil 20-60%
+  if (avgBrightness < 80 || darkRatio > 0.7) {
+    // Zu dunkel – reduziere Passes oder erhöhe Hatch-Spacing
+    adjusted.maxPasses = Math.max(3, adjusted.maxPasses - 2);
+    adjusted.hatchSpacing = Math.min(1.5, adjusted.hatchSpacing * 1.3);
+  } else if (avgBrightness > 200 || darkRatio < 0.1) {
+    // Zu hell – erhöhe Passes oder reduziere Hatch-Spacing
+    adjusted.maxPasses = Math.min(12, adjusted.maxPasses + 2);
+    adjusted.hatchSpacing = Math.max(0.15, adjusted.hatchSpacing * 0.8);
   }
+
   return adjusted;
 }
 
-async function generate() {
+function isPreviewGood(previewStats) {
+  const { avgBrightness, darkRatio } = previewStats;
+  // Gut: Helligkeit 100-200, dunkler Anteil 15-65%
+  return avgBrightness >= 100 && avgBrightness <= 200 && darkRatio >= 0.15 && darkRatio <= 0.65;
+}
+
+async function prepareSettings() {
+  const file = state.currentFile;
+  let settings = fallbackSettings(state.gray);
+  let aiUsed = false;
+  let assessmentInfo = null;
+
+  // 1. Assessment vom Backend (Bild-Bewertung)
+  try {
+    const assessment = await requestAssessment(file);
+    if (assessment && assessment.settings) {
+      settings = { ...settings, ...assessment.settings };
+      aiUsed = true;
+      assessmentInfo = assessment;
+    }
+  } catch {
+    // Assessment nicht verfuegbar
+  }
+
+  // 2. KI-Einstellungen als Fallback
+  if (!aiUsed) {
+    try {
+      const suggestions = await requestAISettings(file);
+      if (suggestions) {
+        settings = { ...settings, ...suggestions };
+        aiUsed = true;
+      }
+    } catch {
+      aiUsed = false;
+    }
+  }
+
+  return { settings, aiUsed, assessmentInfo };
+}
+
+async function runPreviewLoop(settings) {
+  const maxIterations = 4;
+  let iteration = 0;
+  let pathGroups;
+  let previewStats;
+
+  while (iteration < maxIterations) {
+    iteration += 1;
+    pathGroups = buildPaths(settings);
+    drawPreview(pathGroups, settings);
+    previewStats = analyzePreviewCanvas();
+
+    if (isPreviewGood(previewStats)) {
+      setStatus(`Vorschau OK (Iteration ${iteration}): Helligkeit=${previewStats.avgBrightness.toFixed(0)}, Dunkel=${(previewStats.darkRatio * 100).toFixed(0)}%`);
+      break;
+    }
+
+    if (iteration < maxIterations) {
+      setStatus(`Iteration ${iteration}: Helligkeit=${previewStats.avgBrightness.toFixed(0)}, Dunkel=${(previewStats.darkRatio * 100).toFixed(0)}% – passe an …`);
+      settings = autoAdjustSettings(settings, previewStats);
+    }
+  }
+
+  drawPreview(pathGroups, settings);
+  return { pathGroups, settings, iterations: iteration };
+}
+
+async function preview() {
   if (!state.gray || !state.currentFile) {
     setStatus("Bitte zuerst ein Bild auswählen.", true);
     return;
   }
+  previewButton.disabled = true;
   generateButton.disabled = true;
-  setStatus("Bild wird verarbeitet …");
+  setStatus("Vorschau wird generiert …");
   try {
-    const file = state.currentFile;
-    let settings = fallbackSettings(state.gray);
-    let aiUsed = false;
-    let assessmentInfo = null;
-
-    // 1. Versuch: Assessment vom Backend (Bild-Bewertung + empfohlene Einstellungen)
-    try {
-      const assessment = await requestAssessment(file);
-      if (assessment && assessment.settings) {
-        settings = { ...settings, ...assessment.settings };
-        aiUsed = true;
-        assessmentInfo = assessment;
-      }
-    } catch {
-      // Assessment nicht verfuegbar
-    }
-
-    // 2. Versuch: KI-Einstellungen vom Backend (Mistral Vision)
-    if (!aiUsed) {
-      try {
-        const suggestions = await requestAISettings(file);
-        if (suggestions) {
-          settings = { ...settings, ...suggestions };
-          aiUsed = true;
-        }
-      } catch {
-        aiUsed = false;
-      }
-    }
+    const { settings, aiUsed, assessmentInfo } = await prepareSettings();
 
     if (!aiUsed) {
       setStatus("KI nicht verfügbar – sichere Standardwerte werden verwendet.", true);
@@ -255,25 +309,49 @@ async function generate() {
       travelFeed: settings.travelFeed,
     });
 
-    // 3. Generiere Pfade mit Qualitaetscheck und automatischer Nachbesserung
-    let pathGroups = buildPaths(settings);
-    const maxChecks = 3;
-    let checkCount = 0;
-    while (checkCount < maxChecks) {
-      const quality = checkPreviewQuality(pathGroups);
-      if (quality.ok) break;
-      checkCount += 1;
-      setStatus(`Qualitaetscheck ${checkCount}/${maxChecks}: ${quality.reason} – passe an …`);
-      settings = autoAdjustSettings(settings, quality);
-      pathGroups = buildPaths(settings);
+    await runPreviewLoop(settings);
+  } catch (error) {
+    setStatus(`Fehler: ${error.message}`, true);
+  } finally {
+    previewButton.disabled = false;
+    generateButton.disabled = false;
+  }
+}
+
+async function generate() {
+  if (!state.gray || !state.currentFile) {
+    setStatus("Bitte zuerst ein Bild auswählen.", true);
+    return;
+  }
+  previewButton.disabled = true;
+  generateButton.disabled = true;
+  setStatus("G-code wird erstellt …");
+  try {
+    const { settings, aiUsed, assessmentInfo } = await prepareSettings();
+
+    if (!aiUsed) {
+      setStatus("KI nicht verfügbar – sichere Standardwerte werden verwendet.", true);
+    } else if (assessmentInfo) {
+      setStatus(`Bild bewertet: ${assessmentInfo.rating}/5 Sterne – ${assessmentInfo.recommendation}`);
     }
 
-    drawPreview(pathGroups, settings);
-    const gcode = generateGcode(pathGroups, {
+    validateSettings({
+      plotWidth: settings.plotWidth,
+      plotHeight: settings.plotHeight,
+      margin: settings.margin,
       penUp: settings.penUp,
       penDown: settings.penDown,
       feed: settings.feed,
       travelFeed: settings.travelFeed,
+    });
+
+    const { pathGroups, settings: finalSettings, iterations } = await runPreviewLoop(settings);
+
+    const gcode = generateGcode(pathGroups, {
+      penUp: finalSettings.penUp,
+      penDown: finalSettings.penDown,
+      feed: finalSettings.feed,
+      travelFeed: finalSettings.travelFeed,
     });
     const blob = new Blob([gcode], { type: "text/plain" });
     if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
@@ -290,15 +368,17 @@ async function generate() {
     link.remove();
 
     const message = aiUsed
-      ? "G-code mit KI-Einstellungen erstellt. Download gestartet."
-      : "G-code mit Standardwerten erstellt. Download gestartet.";
+      ? `G-code erstellt nach ${iterations} Iteration(en). Download gestartet.`
+      : `G-code mit Standardwerten erstellt nach ${iterations} Iteration(en). Download gestartet.`;
     setStatus(message, !aiUsed);
   } catch (error) {
     setStatus(`Fehler: ${error.message}`, true);
   } finally {
+    previewButton.disabled = false;
     generateButton.disabled = false;
   }
 }
 
 imageInput.addEventListener("change", () => loadFile(imageInput.files[0]));
+previewButton.addEventListener("click", preview);
 generateButton.addEventListener("click", generate);
