@@ -14,7 +14,7 @@ Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und b
 - `whiteLevel` bestimmt, ab welchem Grauwert eine Pixel als weiß gilt. Standard: `255`.
 - `blackLevel` bestimmt, ab welchem Grauwert die maximale Anzahl von Durchgängen erreicht ist. Standard: `0`.
 - Zwischen diesen Grenzen wird die Dunkelheit in `maxPasses` Abstufungen umgewandelt.
-- `maxPasses` ist von 2 bis 10 einstellbar; Standard: `5`.
+- `maxPasses` ist von 2 bis 20 einstellbar; Standard: `16`.
 - `strength` verändert die Dunklungskurve von 0,5 bis 2,0; Standard: `1,0`.
 - Für jeden Grauwert gilt:
   - Grauwert ≥ `whiteLevel`: 0 Durchgänge.
@@ -23,6 +23,7 @@ Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und b
 - Jede Ebene erzeugt horizontale Schraffurlinien innerhalb ihrer Maske.
 - Höhere Ebenen sind Teilmengen der niedrigeren Ebenen. Dunklere Bereiche werden daher in weiteren Durchgängen über dieselben Linien gezeichnet und werden dunkler.
 - `hatchSpacing` steuert den Linienabstand in mm.
+- Bildbreite und Bildhöhe sind in der Web-App einstellbar, maximal 220 × 220 mm.
 - Alle Schraffurebenen und optionalen Konturen werden mit einer gemeinsamen Skalierung und Zentrierung transformiert, damit sich die Durchgänge exakt überlagern.
 - Konturen können optional mitgeplotet werden und besitzen separate Einstellungen für Schwellwert und Konturverstärkung.
 

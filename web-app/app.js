@@ -13,7 +13,6 @@ import {
 } from "./plotter.js";
 
 const PREFERENCES_KEY = "stiftplotter.preferences.v2";
-const PLOT_SIZE = 220;
 
 const imageInput = document.getElementById("imageInput");
 const maxPassesInput = document.getElementById("maxPasses");
@@ -26,6 +25,8 @@ const strengthInput = document.getElementById("strength");
 const strengthValue = document.getElementById("strengthValue");
 const hatchSpacingInput = document.getElementById("hatchSpacing");
 const hatchSpacingValue = document.getElementById("hatchSpacingValue");
+const plotWidthInput = document.getElementById("plotWidth");
+const plotHeightInput = document.getElementById("plotHeight");
 const thresholdInput = document.getElementById("threshold");
 const autocontrastInput = document.getElementById("autocontrast");
 const edgeInput = document.getElementById("edge");
@@ -60,6 +61,13 @@ function setStatus(message, isError = false) {
   status.classList.toggle("error", isError);
 }
 
+function plotDimensions() {
+  return {
+    width: Number(plotWidthInput.value),
+    height: Number(plotHeightInput.value),
+  };
+}
+
 function updateValueLabels() {
   maxPassesValue.textContent = maxPassesInput.value;
   whiteLevelValue.textContent = whiteLevelInput.value;
@@ -83,6 +91,8 @@ function savePreferences() {
     blackLevel: Number(blackLevelInput.value),
     strength: Number(strengthInput.value),
     hatchSpacing: Number(hatchSpacingInput.value),
+    plotWidth: Number(plotWidthInput.value),
+    plotHeight: Number(plotHeightInput.value),
     threshold: Number(thresholdInput.value),
     edge: Number(edgeInput.value),
     autocontrast: autocontrastInput.checked,
@@ -102,6 +112,8 @@ function applyPreferences() {
   if (Number.isFinite(preferences.blackLevel)) blackLevelInput.value = preferences.blackLevel;
   if (Number.isFinite(preferences.strength)) strengthInput.value = preferences.strength;
   if (Number.isFinite(preferences.hatchSpacing)) hatchSpacingInput.value = preferences.hatchSpacing;
+  if (Number.isFinite(preferences.plotWidth)) plotWidthInput.value = preferences.plotWidth;
+  if (Number.isFinite(preferences.plotHeight)) plotHeightInput.value = preferences.plotHeight;
   if (Number.isFinite(preferences.threshold)) thresholdInput.value = preferences.threshold;
   if (Number.isFinite(preferences.edge)) edgeInput.value = preferences.edge;
   if (typeof preferences.autocontrast === "boolean") autocontrastInput.checked = preferences.autocontrast;
@@ -128,6 +140,10 @@ function invalidateGcode() {
 function drawPathPreview(pathGroups) {
   const context = processedPreview.getContext("2d");
   const size = processedPreview.width;
+  const { width: plotWidth, height: plotHeight } = plotDimensions();
+  const scale = Math.min(size / plotWidth, size / plotHeight);
+  const offsetX = (size - plotWidth * scale) / 2;
+  const offsetY = (size - plotHeight * scale) / 2;
   context.fillStyle = "white";
   context.fillRect(0, 0, size, size);
   context.lineWidth = 1.4;
@@ -139,8 +155,8 @@ function drawPathPreview(pathGroups) {
     for (const path of paths) {
       context.beginPath();
       path.forEach(([x, y], index) => {
-        const px = x / PLOT_SIZE * size;
-        const py = size - y / PLOT_SIZE * size;
+        const px = offsetX + x * scale;
+        const py = size - (offsetY + y * scale);
         if (index === 0) context.moveTo(px, py);
         else context.lineTo(px, py);
       });
@@ -151,8 +167,9 @@ function drawPathPreview(pathGroups) {
 
 function hatchSpacingPixels() {
   const margin = Number(marginInput.value);
-  const maxDrawWidth = PLOT_SIZE - 2 * margin;
-  const maxDrawHeight = PLOT_SIZE - 2 * margin;
+  const { width: plotWidth, height: plotHeight } = plotDimensions();
+  const maxDrawWidth = plotWidth - 2 * margin;
+  const maxDrawHeight = plotHeight - 2 * margin;
   const scale = Math.min(maxDrawWidth / state.width, maxDrawHeight / state.height);
   return Math.max(1, Math.round(Number(hatchSpacingInput.value) / scale));
 }
@@ -162,6 +179,10 @@ function updatePreview() {
   state.pathGroups = [];
   invalidateGcode();
   try {
+    const { width: plotWidth, height: plotHeight } = plotDimensions();
+    if (!(plotWidth > 0 && plotWidth <= 220 && plotHeight > 0 && plotHeight <= 220)) {
+      throw new Error("Bildgröße muss zwischen 0 und 220 mm liegen.");
+    }
     let toneGray = state.gray;
     if (autocontrastInput.checked) toneGray = autoContrast(toneGray);
     const passes = Number(maxPassesInput.value);
@@ -185,7 +206,7 @@ function updatePreview() {
     if (pathGroups.every((paths) => paths.length === 0)) {
       throw new Error("Keine Stiftwege erzeugt. Bild oder Einstellungen prüfen.");
     }
-    const fittedGroups = fitPathGroups(pathGroups, PLOT_SIZE, PLOT_SIZE, Number(marginInput.value), true);
+    const fittedGroups = fitPathGroups(pathGroups, plotWidth, plotHeight, Number(marginInput.value), true);
     state.pathGroups = fittedGroups;
     drawPathPreview(fittedGroups);
     setControlsEnabled(true);
@@ -264,9 +285,10 @@ function generate() {
     return;
   }
   try {
+    const { width: plotWidth, height: plotHeight } = plotDimensions();
     const settings = {
-      plotWidth: PLOT_SIZE,
-      plotHeight: PLOT_SIZE,
+      plotWidth,
+      plotHeight,
       margin: Number(marginInput.value),
       penUp: Number(penUpInput.value),
       penDown: Number(penDownInput.value),
@@ -296,6 +318,8 @@ for (const input of [
   blackLevelInput,
   strengthInput,
   hatchSpacingInput,
+  plotWidthInput,
+  plotHeightInput,
   thresholdInput,
   edgeInput,
 ]) {
