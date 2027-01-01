@@ -99,7 +99,7 @@ export function fallbackSettings(gray) {
     whiteLevel: complex ? 235 : 255,
     blackLevel: 0,
     strength: 1,
-    hatchSpacing: 0.8,
+    hatchSpacing: 0.4,
     plotWidth: 220,
     plotHeight: 220,
     threshold: 128,
