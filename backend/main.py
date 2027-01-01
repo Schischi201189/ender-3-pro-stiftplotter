@@ -127,7 +127,7 @@ def call_mistral(image_base64: str, content_type: str, instruction: str) -> str:
 
 
 def call_ollama(image_base64: str, content_type: str, instruction: str) -> str:
-    model = os.environ.get("OLLAMA_MODEL", "llava")
+    model = os.environ.get("OLLAMA_MODEL", "moondream")
     api_url = os.environ.get("OLLAMA_API_URL", "http://localhost:11434/api/chat")
     payload = {
         "model": model,
