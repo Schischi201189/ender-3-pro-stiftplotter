@@ -93,11 +93,11 @@ function drawPreview(pathGroups, settings) {
   const offsetY = (size - settings.plotHeight * scale) / 2;
   context.fillStyle = "white";
   context.fillRect(0, 0, size, size);
-  context.lineWidth = 1.4;
+  context.lineWidth = 0.8;
   context.lineCap = "round";
   context.lineJoin = "round";
   pathGroups.forEach((paths, passIndex) => {
-    const alpha = Math.min(0.95, 0.28 + passIndex * 0.12);
+    const alpha = Math.min(0.7, 0.15 + passIndex * 0.08);
     context.strokeStyle = `rgba(0, 0, 0, ${alpha})`;
     for (const path of paths) {
       context.beginPath();
