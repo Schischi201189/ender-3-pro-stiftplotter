@@ -1,0 +1,8 @@
+{
+  "name": "ender-3-pro-stiftplotter-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/web-app.test.js"
+  }
+}
