@@ -19,8 +19,8 @@
 
       <section class="panel controls">
         <h2>Automatische Schraffur</h2>
-        <label for="maxPasses">Abstufungen <output id="maxPassesValue">5</output></label>
-        <input id="maxPasses" type="range" min="2" max="10" value="5">
+        <label for="maxPasses">Abstufungen <output id="maxPassesValue">16</output></label>
+        <input id="maxPasses" type="range" min="2" max="20" value="16">
         <label for="whiteLevel">Weiß ab <output id="whiteLevelValue">255</output></label>
         <input id="whiteLevel" type="range" min="1" max="255" value="255">
         <label for="blackLevel">Schwarz ab <output id="blackLevelValue">0</output></label>
@@ -29,6 +29,8 @@
         <input id="strength" type="range" min="0.5" max="2" step="0.1" value="1">
         <label for="hatchSpacing">Linienabstand (mm) <output id="hatchSpacingValue">1.0</output></label>
         <input id="hatchSpacing" type="range" min="0.3" max="3" step="0.1" value="1">
+        <label for="plotWidth">Bildbreite (mm)<input id="plotWidth" type="number" min="20" max="220" step="1" value="220"></label>
+        <label for="plotHeight">Bildhöhe (mm)<input id="plotHeight" type="number" min="20" max="220" step="1" value="220"></label>
         <p class="hint">Komplett weiß bleibt ohne Linie. Alle anderen Bereiche bekommen eine Grund-Schraffur; dunklere Bereiche werden in weiteren Durchgängen abgedunkelt.</p>
 
         <details>
@@ -44,6 +46,7 @@
           </div>
           <label class="checkbox"><input id="autocontrast" type="checkbox" checked> Automatischer Kontrast</label>
           <label class="checkbox"><input id="includeContours" type="checkbox" checked> Konturen mitplotten</label>
+          <label class="checkbox"><input id="smoothContours" type="checkbox" checked> Rundungen glätten</label>
           <p class="hint">Plotfläche: 220 × 220 mm. Miss die tatsächlichen Stiftpositionen deines Plotters.</p>
         </details>
       </section>

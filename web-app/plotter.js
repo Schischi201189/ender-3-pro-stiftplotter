@@ -206,6 +206,33 @@ export function traceContours(mask, width, height) {
   return joinSegments(marchingSegments(mask, width, height));
 }
 
+export function smoothClosedPath(points, iterations = 2) {
+  if (iterations <= 0 || points.length < 4) return points;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) return points;
+  let current = points.slice(0, -1);
+  if (current.length < 3) return points;
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const next = [];
+    for (let index = 0; index < current.length; index += 1) {
+      const start = current[index];
+      const end = current[(index + 1) % current.length];
+      next.push([
+        0.75 * start[0] + 0.25 * end[0],
+        0.75 * start[1] + 0.25 * end[1],
+      ]);
+      next.push([
+        0.25 * start[0] + 0.75 * end[0],
+        0.25 * start[1] + 0.75 * end[1],
+      ]);
+    }
+    current = next;
+  }
+  current.push(current[0]);
+  return current;
+}
+
 export function fitPaths(paths, plotWidth = 220, plotHeight = 220, margin = 5, flipY = true) {
   let minX = Infinity;
   let maxX = -Infinity;

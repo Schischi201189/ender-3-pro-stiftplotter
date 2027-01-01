@@ -10,6 +10,7 @@ import {
   hatchMask,
   requiredPasses,
   sobelEnhance,
+  smoothClosedPath,
   thresholdImage,
   toGrayscale,
   traceContours,
@@ -163,6 +164,29 @@ test("grayscale image pipeline creates G-code with automatic hatch layers", () =
   });
   assert.match(gcode, /G1/);
   assert.match(gcode, /M2/);
+});
+
+test("requiredPasses supports more than ten gradations", () => {
+  const gray = new Uint8Array([128]);
+  assert.equal(requiredPasses(gray, 255, 0, 16, 1)[0], 8);
+  assert.equal(requiredPasses(gray, 255, 0, 20, 1)[0], 10);
+});
+
+test("fitPathGroups supports a custom image size", () => {
+  const fitted = fitPathGroups([[[[0, 0], [10, 10]]]], 100, 150, 5, true);
+  for (const [x, y] of fitted.flat(2)) {
+    assert.ok(x >= 5 && x <= 95);
+    assert.ok(y >= 5 && y <= 145);
+  }
+});
+
+test("smoothClosedPath rounds closed contours", () => {
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+  const smoothed = smoothClosedPath(square, 1);
+  assert.equal(smoothed.length, 9);
+  assert.deepEqual(smoothed[0], [2.5, 0]);
+  assert.deepEqual(smoothed[smoothed.length - 1], smoothed[0]);
+  assert.ok(!smoothed.some(([x, y]) => x === 10 && y === 0));
 });
 
 test("formatNumber produces compact G-code values", () => {
