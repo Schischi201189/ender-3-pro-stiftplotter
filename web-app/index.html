@@ -9,59 +9,12 @@
   <body>
     <main class="app">
       <h1>Ender 3 Pro Stiftplotter</h1>
-      <p>Farbbild hochladen, Schraffur prüfen und G-code für den Stiftplotter erzeugen.</p>
-
-      <div class="mode-switch" role="group" aria-label="Modus">
-        <button id="manualModeButton" type="button" class="active">Manuell</button>
-        <button id="aiModeButton" type="button">KI-automatisch</button>
-      </div>
-
-      <section id="aiPanel" class="panel" hidden>
-        <h2>KI-automatisch</h2>
-        <label for="aiInstruction">Was soll die KI beachten? (optional)<input id="aiInstruction" type="text" placeholder="z. B. helle Schraffur, starke Konturen"></label>
-        <button id="aiSuggestButton" type="button">KI-Einstellungen vorschlagen</button>
-        <p id="aiReason" class="hint"></p>
-        <p class="hint">Für die KI werden PNG oder JPG benötigt. Das Bild wird an das konfigurierte Mistral-Backend gesendet.</p>
-      </section>
+      <p>Bild auswählen und mit einem Knopf G-code erstellen.</p>
 
       <section class="panel">
         <label for="imageInput">Bild auswählen</label>
         <input id="imageInput" type="file" accept="image/png,image/jpeg,image/svg+xml">
-        <p class="hint">PNG, JPG oder SVG. Die Bildauswahl erfolgt direkt über dein Gerät.</p>
-      </section>
-
-      <section class="panel controls">
-        <h2>Automatische Schraffur</h2>
-        <label for="maxPasses">Abstufungen <output id="maxPassesValue">16</output></label>
-        <input id="maxPasses" type="range" min="2" max="20" value="16">
-        <label for="whiteLevel">Weiß ab <output id="whiteLevelValue">255</output></label>
-        <input id="whiteLevel" type="range" min="1" max="255" value="255">
-        <label for="blackLevel">Schwarz ab <output id="blackLevelValue">0</output></label>
-        <input id="blackLevel" type="range" min="0" max="254" value="0">
-        <label for="strength">Stärke <output id="strengthValue">1.0</output></label>
-        <input id="strength" type="range" min="0.5" max="2" step="0.1" value="1">
-        <label for="hatchSpacing">Linienabstand (mm) <output id="hatchSpacingValue">1.0</output></label>
-        <input id="hatchSpacing" type="range" min="0.3" max="3" step="0.1" value="1">
-        <label for="plotWidth">Bildbreite (mm)<input id="plotWidth" type="number" min="20" max="220" step="1" value="220"></label>
-        <label for="plotHeight">Bildhöhe (mm)<input id="plotHeight" type="number" min="20" max="220" step="1" value="220"></label>
-        <p class="hint">Komplett weiß bleibt ohne Linie. Alle anderen Bereiche bekommen eine Grund-Schraffur; dunklere Bereiche werden in weiteren Durchgängen abgedunkelt.</p>
-
-        <details>
-          <summary>Feineinstellungen für Konturen und Plotter</summary>
-          <div class="settings-grid">
-            <label for="threshold">Kontur-Schwellwert <input id="threshold" type="number" min="1" max="255" value="128"></label>
-            <label for="edge">Konturverstärkung <input id="edge" type="number" min="0" max="100" value="25"></label>
-            <label for="penUp">Stift hoch (mm)<input id="penUp" type="number" min="0.5" max="250" step="0.1" value="10"></label>
-            <label for="penDown">Stift runter (mm)<input id="penDown" type="number" min="0" max="249.5" step="0.1" value="0"></label>
-            <label for="feed">Zeichenvorschub<input id="feed" type="number" min="1" step="100" value="1500"></label>
-            <label for="travelFeed">Travel-Vorschub<input id="travelFeed" type="number" min="1" step="100" value="3000"></label>
-            <label for="margin">Rand (mm)<input id="margin" type="number" min="0" max="100" step="1" value="5"></label>
-          </div>
-          <label class="checkbox"><input id="autocontrast" type="checkbox" checked> Automatischer Kontrast</label>
-          <label class="checkbox"><input id="includeContours" type="checkbox" checked> Konturen mitplotten</label>
-          <label class="checkbox"><input id="smoothContours" type="checkbox" checked> Rundungen glätten</label>
-          <p class="hint">Plotfläche: 220 × 220 mm. Miss die tatsächlichen Stiftpositionen deines Plotters.</p>
-        </details>
+        <p class="hint">PNG, JPG oder SVG.</p>
       </section>
 
       <section class="previews">
@@ -70,29 +23,18 @@
           <canvas id="originalPreview" width="320" height="240"></canvas>
         </div>
         <div class="panel">
-          <h2>Vorschau der Schraffur</h2>
+          <h2>Vorschau</h2>
           <canvas id="processedPreview" width="600" height="600"></canvas>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>Passt die Vorschau?</h2>
-        <div class="actions">
-          <button id="generateButton" type="button" disabled>Passt so – G-code erstellen</button>
-          <button id="feedbackContours" type="button" disabled>Zu wenig Konturen</button>
-          <button id="feedbackDark" type="button" disabled>Zu dunkel</button>
-          <button id="feedbackLight" type="button" disabled>Zu hell</button>
-        </div>
-        <p class="hint">Deine Bewertungen werden lokal im Browser gespeichert und für spätere Bilder als Startwerte verwendet.</p>
-      </section>
-
       <p id="status" role="status">Bitte zuerst ein Bild auswählen.</p>
       <div class="actions">
+        <button id="generateButton" type="button" disabled>Automatisch G-code erstellen</button>
         <a id="downloadButton" class="button" hidden>G-code herunterladen</a>
       </div>
-      <textarea id="gcodeOutput" rows="12" readonly hidden></textarea>
     </main>
     <script src="config.js"></script>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="one-button.js"></script>
   </body>
 </html>
