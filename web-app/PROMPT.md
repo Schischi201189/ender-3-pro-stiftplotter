@@ -26,6 +26,7 @@ Eine Person lädt ein Bild hoch, prüft die automatisch erzeugte Schraffur und b
 - Bildbreite und Bildhöhe sind in der Web-App einstellbar, maximal 220 × 220 mm.
 - Alle Schraffurebenen und optionalen Konturen werden mit einer gemeinsamen Skalierung und Zentrierung transformiert, damit sich die Durchgänge exakt überlagern.
 - Konturen können optional mitgeplotet werden und besitzen separate Einstellungen für Schwellwert und Konturverstärkung.
+- Geschlossene Konturen werden standardmäßig mit einer Rundungsglättung versehen, damit runde Formen nicht eckig aussehen. Die Glättung kann in der Web-App deaktiviert werden.
 
 ## Vorschau und Feedback
 

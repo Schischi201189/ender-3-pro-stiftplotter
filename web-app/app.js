@@ -6,6 +6,7 @@ import {
   generateGcode as createGcode,
   hatchMask,
   sobelEnhance,
+  smoothClosedPath,
   thresholdImage,
   toGrayscale,
   traceContours,
@@ -31,6 +32,7 @@ const thresholdInput = document.getElementById("threshold");
 const autocontrastInput = document.getElementById("autocontrast");
 const edgeInput = document.getElementById("edge");
 const includeContoursInput = document.getElementById("includeContours");
+const smoothContoursInput = document.getElementById("smoothContours");
 const penUpInput = document.getElementById("penUp");
 const penDownInput = document.getElementById("penDown");
 const feedInput = document.getElementById("feed");
@@ -97,6 +99,7 @@ function savePreferences() {
     edge: Number(edgeInput.value),
     autocontrast: autocontrastInput.checked,
     includeContours: includeContoursInput.checked,
+    smoothContours: smoothContoursInput.checked,
   };
   try {
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
@@ -118,6 +121,7 @@ function applyPreferences() {
   if (Number.isFinite(preferences.edge)) edgeInput.value = preferences.edge;
   if (typeof preferences.autocontrast === "boolean") autocontrastInput.checked = preferences.autocontrast;
   if (typeof preferences.includeContours === "boolean") includeContoursInput.checked = preferences.includeContours;
+  if (typeof preferences.smoothContours === "boolean") smoothContoursInput.checked = preferences.smoothContours;
 }
 
 function setControlsEnabled(enabled) {
@@ -200,7 +204,13 @@ function updatePreview() {
       const edgeAmount = Number(edgeInput.value) / 100;
       if (edgeAmount > 0) contourGray = sobelEnhance(contourGray, state.width, state.height, edgeAmount);
       const contourMask = thresholdImage(contourGray, Number(thresholdInput.value));
-      const contourPaths = traceContours(contourMask, state.width, state.height);
+      const contourPaths = traceContours(contourMask, state.width, state.height).map((path) => {
+        if (!smoothContoursInput.checked) return path;
+        const first = path[0];
+        const last = path[path.length - 1];
+        const closed = first[0] === last[0] && first[1] === last[1];
+        return closed ? smoothClosedPath(path, 2) : path;
+      });
       if (contourPaths.length > 0) pathGroups.push(contourPaths);
     }
     if (pathGroups.every((paths) => paths.length === 0)) {
@@ -328,7 +338,7 @@ for (const input of [
     schedulePreview();
   });
 }
-for (const input of [autocontrastInput, includeContoursInput]) {
+for (const input of [autocontrastInput, includeContoursInput, smoothContoursInput]) {
   input.addEventListener("change", schedulePreview);
 }
 marginInput.addEventListener("input", schedulePreview);

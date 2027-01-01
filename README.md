@@ -18,6 +18,7 @@ Die Web-App bietet:
 - Einstellbare Abstufungen (2–20, Standard 16), Weiß-/Schwarz-Grenzen, Stärke und Linienabstand.
 - Einstellbare Bildbreite und Bildhöhe in der Web-App, maximal 220 × 220 mm.
 - Optionales Mitplotten der Konturen.
+- Geschlossene Konturen werden standardmäßig geglättet, damit runde Formen nicht eckig aussehen.
 - Rückmeldungen „Passt so“, „Zu wenig Konturen“, „Zu dunkel“ und „Zu hell“.
 - Lokales Lernen der Vorlieben im Browser für spätere Bilder.
 - G-code-Erstellung erst nach positiver Vorschau und Download als `.gcode`-Datei.
