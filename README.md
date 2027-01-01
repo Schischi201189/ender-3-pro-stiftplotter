@@ -1,10 +1,9 @@
 # Ender 3 Pro Stiftplotter
 
-Dieses Projekt enthält drei Deliverables:
+## Struktur
 
-- `index.html`, `app.js`, `plotter.js` und `styles.css`: Browser-Web-App ohne Backend.
-- `PROMPT.md`: wiederverwendbarer Prompt für den Aufbau der App.
-- `image_to_gcode.py`: eigenständiges Python-Skript für Pydroid oder Desktop.
+- `web-app/`: Browser-Web-App mit `index.html`, `app.js`, `plotter.js`, `styles.css`, Tests und `PROMPT.md`.
+- `pydroid/`: Python-Skript `image_to_gcode.py`, Abhängigkeiten und Tests für Pydroid oder Desktop.
 
 ## Web-App
 
@@ -23,34 +22,38 @@ Die Mehrfachzüge simulieren einen stärkeren Strich durch wiederholtes Zeichnen
 
 ### Lokal starten
 
-Im Repository-Verzeichnis:
-
 ```bash
+cd web-app
 python -m http.server 8000
 ```
 
-Danach die App im Browser unter `http://localhost:8000` öffnen. Ein lokaler Server ist wegen der JavaScript-Module nötig.
+Danach die App im Browser unter `http://localhost:8000` öffnen. Ein lokaler Server ist wegen der JavaScript-Module nötig; ein doppelter Klick auf `index.html` funktioniert nicht zuverlässig.
+
+### ZIP-Datei
+
+Auf GitHub über **Code → Download ZIP** eine ZIP-Datei herunterladen, entzippen und danach im Ordner `web-app` den lokalen Server starten. Die ZIP-Datei öffnet die App nicht automatisch.
 
 ### Hosting
 
-Nach dem Merge kann die App über GitHub Pages aus dem Branch `main` und dem Ordner `/ (root)` gehostet werden. GitHub Pages wird durch dieses Projekt nicht automatisch aktiviert.
+Nach dem Merge kann die App über GitHub Pages aus dem Branch `main` und dem Ordner `/ (root)` gehostet werden. Die Adresse würde dann unter `/web-app/` liegen. GitHub Pages wird nicht automatisch aktiviert.
 
 Eine direkte OneDrive-Integration über Microsoft Graph ist nicht enthalten. Je nach Gerät kann die Datei-Auswahl des Systems auch OneDrive-Dateien anbieten.
 
 ### Lernverhalten
 
-Die App speichert Schwellwert, automatischen Kontrast und Konturverstärkung im `localStorage` des Browsers. Negative Rückmeldungen passen diese Startwerte an; „Passt so“ speichert die aktuelle Einstellung. Es gibt keine Cloud-KI und keine Übertragung der Bilder.
+Die App speichert Schwellwert, automatischen Kontrast und Konturverstärkung im `localStorage` des Browsers. Negative Rückmeldungen passen diese Startwerte an; „Passt so“ speichert die aktuelle Einstellung. Es gibt keine Cloud-KI und keine Bildübertragung.
 
 ## Pydroid 3 auf Android
 
 1. Installiere Pydroid 3 auf deinem Android-Tablet.
-2. Installiere die Abhängigkeiten:
+2. Wechsle in den Ordner `pydroid` und installiere die Abhängigkeiten:
 
    ```bash
-   pip install Pillow numpy svgpathtools
+   cd pydroid
+   pip install -r requirements.txt
    ```
 
-3. Kopiere `image_to_gcode.py` auf das Tablet.
+3. Starte das Skript mit den Pfaden deiner Dateien.
 
 ### Verwendung
 
@@ -84,11 +87,13 @@ python image_to_gcode.py /sdcard/Download/bild.svg /sdcard/Download/bild.gcode -
 Web-App:
 
 ```bash
+cd web-app
 npm test
 ```
 
 Python-Skript:
 
 ```bash
+cd pydroid
 python -m unittest discover -s tests -v
 ```
