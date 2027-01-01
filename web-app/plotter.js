@@ -75,8 +75,12 @@ export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 
   const result = new Uint8Array(gray.length);
   for (let index = 0; index < gray.length; index += 1) {
     const value = gray[index];
-    if (value >= whiteLevel) {
+    if (value >= 255) {
+      // Nur komplett weiße Pixel bekommen keine Linie
       result[index] = 0;
+    } else if (value >= whiteLevel) {
+      // Helle Areas bekommen mindestens 1 Pass fuer zusammenhaengendes Bild
+      result[index] = 1;
     } else if (value <= blackLevel) {
       result[index] = passes;
     } else {
@@ -99,7 +103,7 @@ export function fallbackSettings(gray) {
     whiteLevel: complex ? 235 : 255,
     blackLevel: 0,
     strength: 1,
-    hatchSpacing: 0.4,
+    hatchSpacing: 0.2,
     plotWidth: 220,
     plotHeight: 220,
     threshold: 128,

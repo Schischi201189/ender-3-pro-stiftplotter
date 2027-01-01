@@ -75,11 +75,11 @@ def assess_image(image_path: str) -> dict:
     }
 
     if rating >= 4:
-        settings = {"hatchSpacing": 0.4, "maxPasses": 12, "includeContours": True, "threshold": 128}
+        settings = {"hatchSpacing": 0.2, "maxPasses": 12, "includeContours": True, "threshold": 128}
     elif rating == 3:
-        settings = {"hatchSpacing": 0.5, "maxPasses": 10, "includeContours": False, "threshold": 140}
+        settings = {"hatchSpacing": 0.3, "maxPasses": 10, "includeContours": False, "threshold": 140}
     else:
-        settings = {"hatchSpacing": 0.8, "maxPasses": 8, "includeContours": False, "threshold": 160}
+        settings = {"hatchSpacing": 0.5, "maxPasses": 8, "includeContours": False, "threshold": 160}
 
     return {
         "rating": rating,
