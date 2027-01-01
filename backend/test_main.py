@@ -1,10 +1,11 @@
 import json
+import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from backend.main import app, parse_settings
+from backend.main import app, call_ollama, parse_settings
 
 client = TestClient(app)
 
@@ -90,6 +91,20 @@ class BackendTests(unittest.TestCase):
                 files={"image": ("test.png", b"fake-image", "image/png")},
             )
         self.assertEqual(response.status_code, 503)
+
+    def test_ollama_request_uses_open_source_payload(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"message": {"content": "{\"maxPasses\": 8}"}}
+        with patch("backend.main.httpx.post", return_value=response) as post:
+            with patch.dict(os.environ, {"OLLAMA_MODEL": "llava", "OLLAMA_API_URL": "http://localhost:11434/api/chat"}):
+                raw = call_ollama("aW1hZ2U=", "image/png", "test")
+        self.assertEqual(raw, "{\"maxPasses\": 8}")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["model"], "llava")
+        self.assertEqual(payload["images"], ["aW1hZ2U="])
+        self.assertFalse(payload["stream"])
+        self.assertIn("test", payload["messages"][0]["content"])
 
     def test_health_endpoint(self):
         response = client.get("/api/health")
