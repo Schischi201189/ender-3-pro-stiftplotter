@@ -165,6 +165,20 @@ test("grayscale image pipeline creates G-code with automatic hatch layers", () =
   assert.match(gcode, /M2/);
 });
 
+test("requiredPasses supports more than ten gradations", () => {
+  const gray = new Uint8Array([128]);
+  assert.equal(requiredPasses(gray, 255, 0, 16, 1)[0], 8);
+  assert.equal(requiredPasses(gray, 255, 0, 20, 1)[0], 10);
+});
+
+test("fitPathGroups supports a custom image size", () => {
+  const fitted = fitPathGroups([[[[0, 0], [10, 10]]]], 100, 150, 5, true);
+  for (const [x, y] of fitted.flat(2)) {
+    assert.ok(x >= 5 && x <= 95);
+    assert.ok(y >= 5 && y <= 145);
+  }
+});
+
 test("formatNumber produces compact G-code values", () => {
   assert.equal(formatNumber(10), "10");
   assert.equal(formatNumber(1.234), "1.234");
