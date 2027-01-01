@@ -23,19 +23,21 @@ Danach ist der Endpunkt unter `http://127.0.0.1:8001/api/ai-settings` erreichbar
 1. Installiere Ollama und lade ein Vision-Modell, zum Beispiel:
 
    ```bash
-   ollama pull llava
+   ollama pull moondream
    ```
 
 2. Starte das Backend mit:
 
    ```bash
    export AI_PROVIDER=ollama
-   export OLLAMA_MODEL=llava
+   export OLLAMA_MODEL=moondream
    export OLLAMA_API_URL=http://localhost:11434/api/chat
    uvicorn backend.main:app --host 127.0.0.1 --port 8001
    ```
 
 3. `AI_PROVIDER=mistral` bleibt der Standard. `OLLAMA_MODEL` und `OLLAMA_API_URL` sind frei wählbar.
+
+`moondream` ist mit etwa 1,8 Mrd. Parametern und 1,7 GB eine kleine Option für Edge-Geräte. Ollama auf Android/Termux ist inoffiziell; für einen zuverlässigen Betrieb ist ein Laptop oder Server besser. Das Modell muss lokal installiert und geladen werden.
 
 ## Tests
 
