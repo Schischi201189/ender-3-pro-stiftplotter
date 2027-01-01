@@ -1,10 +1,10 @@
 """Bild-Bewertung fuer Stiftplotter-Eignung.
 
-Einfache, robuste Heuristiken:
+Metriken:
 - Kontrast: StdAbw der Grauwert
-- Helligkeit: Mittlerer Grauwert
+- Helligkeit: Mittlerer Grauwert  
 - Kanten-Klarheit: Verhaeltnis starker/schwacher Kanten
-- Grob-Comlexitaet: Basierend auf Kontrast und Kanten
+- Komplexitaet: Varianz der Kantenmagnitude (hoch = viele verschiedene Details)
 
 Gibt 1-5 Sterne und empfohlene Einstellungen zurueck.
 """
@@ -47,22 +47,30 @@ def assess_image(image_path: str) -> dict:
     total = strong + weak
     edge_clarity = (strong / total * 100) if total > 0 else 50
 
+    # Komplexitaet: Standardabweichung der Kantenmagnitude
+    # Hoch = viele verschiedene Kantenstärken = komplexes Bild
+    complexity = np.std(edge_mag)
+    complexity_score = min(100, complexity * 0.5)
+
     # Bewertung: Start bei 5, ziehe ab bei Problemen
     rating = 5
     issues = []
 
-    if contrast_score < 25:
+    if contrast_score < 40:
         rating -= 1
         issues.append("zu wenig Kontrast")
-    if brightness < 40:
+    if brightness < 60:
         rating -= 1
         issues.append("zu dunkel")
-    if brightness > 230:
+    if brightness > 200:
         rating -= 1
         issues.append("zu hell")
-    if edge_clarity < 25:
+    if edge_clarity < 40:
         rating -= 1
         issues.append("unklare Kanten")
+    if complexity_score > 60:
+        rating -= 1
+        issues.append("zu komplex (viele Details)")
 
     rating = max(1, rating)
 
@@ -86,6 +94,7 @@ def assess_image(image_path: str) -> dict:
         "contrast": round(contrast_score, 1),
         "brightness": round(brightness, 1),
         "edge_clarity": round(edge_clarity, 1),
+        "complexity": round(complexity_score, 1),
         "recommendation": recommendations[rating],
         "issues": issues,
         "settings": settings,
