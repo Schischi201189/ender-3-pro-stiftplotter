@@ -2,11 +2,14 @@ import base64
 import json
 import os
 import re
+import tempfile
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+
+from backend.image_assessment import assess_image
 
 app = FastAPI(title="Stiftplotter KI-Backend")
 cors_origins = os.getenv(
@@ -175,3 +178,24 @@ async def ai_settings(image: UploadFile = File(...), instruction: str = Form("")
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"KI-Analyse fehlgeschlagen: {exc}")
+
+
+@app.post("/api/assess")
+async def assess(image: UploadFile = File(...)) -> dict:
+    """Bewertet ein Bild fuer Stiftplotter-Eignung (1-5 Sterne)."""
+    if image.content_type not in {"image/png", "image/jpeg"}:
+        raise HTTPException(status_code=415, detail="PNG oder JPG benoetigt.")
+    data = await image.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Bilddatei ist leer.")
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Bild zu gross (max 10 MB).")
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as tmp:
+            tmp.write(data)
+            tmp_path = tmp.name
+        result = assess_image(tmp_path)
+        os.unlink(tmp_path)
+        return result
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Assessment fehlgeschlagen: {exc}")

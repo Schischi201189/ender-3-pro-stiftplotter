@@ -28,6 +28,7 @@ const state = {
   height: 0,
   fileName: "",
   downloadUrl: null,
+  currentFile: null,
 };
 
 function setStatus(message, isError = false) {
@@ -37,6 +38,7 @@ function setStatus(message, isError = false) {
 
 function loadFile(file) {
   if (!file) return;
+  state.currentFile = file;
   setStatus("Bild wird geladen …");
   const reader = new FileReader();
   reader.onerror = () => setStatus("Datei konnte nicht gelesen werden.", true);
@@ -69,7 +71,7 @@ function loadFile(file) {
       }
       downloadButton.hidden = true;
       generateButton.disabled = false;
-      setStatus("Bild geladen. Jetzt automatisch G-code erstellen.");
+      setStatus("Bild geladen. Klicke auf 'Automatisch G-code erstellen'.");
     };
     image.src = reader.result;
   };
@@ -156,18 +158,76 @@ async function requestAISettings(file) {
   return response.json();
 }
 
+async function requestAssessment(file) {
+  if (!/\.(png|jpe?g)$/i.test(file.name)) return null;
+  const formData = new FormData();
+  formData.append("image", file);
+  const response = await fetch(`${aiApiUrl}/api/assess`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+function checkPreviewQuality(pathGroups) {
+  let totalPaths = 0;
+  let totalPoints = 0;
+  for (const paths of pathGroups) {
+    totalPaths += paths.length;
+    for (const path of paths) {
+      totalPoints += path.length;
+    }
+  }
+  if (totalPaths < 10) return { ok: false, reason: "Zu wenige Stiftwege" };
+  if (totalPaths > 100000) return { ok: false, reason: "Zu viele Stiftwege (zu komplex)" };
+  if (totalPoints / totalPaths < 2) return { ok: false, reason: "Stiftwege zu kurz" };
+  return { ok: true, paths: totalPaths, points: totalPoints };
+}
+
+function autoAdjustSettings(settings, qualityCheck) {
+  const adjusted = { ...settings };
+  if (qualityCheck.reason === "Zu wenige Stiftwege") {
+    adjusted.maxPasses = Math.min(20, adjusted.maxPasses + 4);
+    adjusted.whiteLevel = Math.max(200, adjusted.whiteLevel - 20);
+    adjusted.threshold = Math.min(200, adjusted.threshold + 20);
+  } else if (qualityCheck.reason === "Zu viele Stiftwege (zu komplex)") {
+    adjusted.hatchSpacing = Math.min(2.0, adjusted.hatchSpacing * 1.5);
+    adjusted.maxPasses = Math.max(4, adjusted.maxPasses - 4);
+    adjusted.includeContours = false;
+  } else if (qualityCheck.reason === "Stiftwege zu kurz") {
+    adjusted.smoothContours = true;
+  }
+  return adjusted;
+}
+
 async function generate() {
-  if (!state.gray) {
+  if (!state.gray || !state.currentFile) {
     setStatus("Bitte zuerst ein Bild auswählen.", true);
     return;
   }
   generateButton.disabled = true;
   setStatus("Bild wird verarbeitet …");
   try {
-    const file = imageInput.files[0];
+    const file = state.currentFile;
     let settings = fallbackSettings(state.gray);
     let aiUsed = false;
-    if (file) {
+    let assessmentInfo = null;
+
+    // 1. Versuch: Assessment vom Backend (Bild-Bewertung + empfohlene Einstellungen)
+    try {
+      const assessment = await requestAssessment(file);
+      if (assessment && assessment.settings) {
+        settings = { ...settings, ...assessment.settings };
+        aiUsed = true;
+        assessmentInfo = assessment;
+      }
+    } catch {
+      // Assessment nicht verfuegbar
+    }
+
+    // 2. Versuch: KI-Einstellungen vom Backend (Mistral Vision)
+    if (!aiUsed) {
       try {
         const suggestions = await requestAISettings(file);
         if (suggestions) {
@@ -178,7 +238,13 @@ async function generate() {
         aiUsed = false;
       }
     }
-    if (!aiUsed) setStatus("KI nicht verfügbar – sichere Standardwerte werden verwendet.", true);
+
+    if (!aiUsed) {
+      setStatus("KI nicht verfügbar – sichere Standardwerte werden verwendet.", true);
+    } else if (assessmentInfo) {
+      setStatus(`Bild bewertet: ${assessmentInfo.rating}/5 Sterne – ${assessmentInfo.recommendation}`);
+    }
+
     validateSettings({
       plotWidth: settings.plotWidth,
       plotHeight: settings.plotHeight,
@@ -188,7 +254,20 @@ async function generate() {
       feed: settings.feed,
       travelFeed: settings.travelFeed,
     });
-    const pathGroups = buildPaths(settings);
+
+    // 3. Generiere Pfade mit Qualitaetscheck und automatischer Nachbesserung
+    let pathGroups = buildPaths(settings);
+    const maxChecks = 3;
+    let checkCount = 0;
+    while (checkCount < maxChecks) {
+      const quality = checkPreviewQuality(pathGroups);
+      if (quality.ok) break;
+      checkCount += 1;
+      setStatus(`Qualitaetscheck ${checkCount}/${maxChecks}: ${quality.reason} – passe an …`);
+      settings = autoAdjustSettings(settings, quality);
+      pathGroups = buildPaths(settings);
+    }
+
     drawPreview(pathGroups, settings);
     const gcode = generateGcode(pathGroups, {
       penUp: settings.penUp,
@@ -202,15 +281,17 @@ async function generate() {
     downloadButton.href = state.downloadUrl;
     downloadButton.download = `${(state.fileName || "bild").replace(/\.[^.]+$/, "")}.gcode`;
     downloadButton.hidden = false;
+
     const link = document.createElement("a");
     link.href = state.downloadUrl;
     link.download = downloadButton.download;
     document.body.appendChild(link);
     link.click();
     link.remove();
+
     const message = aiUsed
-      ? "G-code mit KI-Einstellungen erstellt. Download gestartet; bitte Datei prüfen."
-      : "G-code mit sicheren Standardwerten erstellt. Download gestartet; bitte Datei und Plotter-Einstellungen prüfen.";
+      ? "G-code mit KI-Einstellungen erstellt. Download gestartet."
+      : "G-code mit Standardwerten erstellt. Download gestartet.";
     setStatus(message, !aiUsed);
   } catch (error) {
     setStatus(`Fehler: ${error.message}`, true);
