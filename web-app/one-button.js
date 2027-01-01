@@ -1,6 +1,7 @@
 import {
   autoContrast,
   buildPassMasks,
+  fallbackSettings,
   fitPathGroups,
   generateGcode,
   hatchMask,
@@ -11,26 +12,6 @@ import {
   traceContours,
   validateSettings,
 } from "./plotter.js";
-
-const DEFAULTS = {
-  maxPasses: 16,
-  whiteLevel: 255,
-  blackLevel: 0,
-  strength: 1,
-  hatchSpacing: 1,
-  plotWidth: 220,
-  plotHeight: 220,
-  threshold: 128,
-  edge: 25,
-  autocontrast: true,
-  includeContours: true,
-  smoothContours: true,
-  penUp: 10,
-  penDown: 0,
-  feed: 1500,
-  travelFeed: 3000,
-  margin: 5,
-};
 
 const aiApiUrl = (window.STIFTPLOTTER_CONFIG && window.STIFTPLOTTER_CONFIG.aiApiUrl) || "http://localhost:8001";
 
@@ -184,13 +165,13 @@ async function generate() {
   setStatus("Bild wird verarbeitet …");
   try {
     const file = imageInput.files[0];
-    let settings = { ...DEFAULTS };
+    let settings = fallbackSettings(state.gray);
     let aiUsed = false;
     if (file) {
       try {
         const suggestions = await requestAISettings(file);
         if (suggestions) {
-          settings = { ...DEFAULTS, ...suggestions };
+          settings = { ...settings, ...suggestions };
           aiUsed = true;
         }
       } catch {

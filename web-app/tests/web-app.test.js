@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   autoContrast,
   buildPassMasks,
+  fallbackSettings,
   fitPathGroups,
   fitPaths,
   formatNumber,
@@ -187,6 +188,20 @@ test("smoothClosedPath rounds closed contours", () => {
   assert.deepEqual(smoothed[0], [2.5, 0]);
   assert.deepEqual(smoothed[smoothed.length - 1], smoothed[0]);
   assert.ok(!smoothed.some(([x, y]) => x === 10 && y === 0));
+});
+
+test("fallbackSettings reduces density for complex images", () => {
+  const simple = fallbackSettings(new Uint8Array([255, 255, 255, 255]));
+  assert.equal(simple.maxPasses, 8);
+  assert.equal(simple.whiteLevel, 255);
+  assert.equal(simple.includeContours, true);
+
+  const complex = fallbackSettings(new Uint8Array([0, 0, 255, 255]));
+  assert.equal(complex.maxPasses, 4);
+  assert.equal(complex.whiteLevel, 235);
+  assert.equal(complex.hatchSpacing, 2);
+  assert.equal(complex.includeContours, false);
+  assert.equal(complex.edge, 0);
 });
 
 test("formatNumber produces compact G-code values", () => {

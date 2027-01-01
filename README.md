@@ -8,7 +8,7 @@ Die Web-App hat keine Einstellungen-Anzeige und keine Modus-Umschaltung:
 2. **Automatisch G-code erstellen** drücken.
 3. Vorschau prüfen und G-code herunterladen.
 
-Die App verwendet ein KI-Backend nur, wenn es erreichbar ist. Andernfalls werden sichere Standardwerte verwendet. Es wird kein lokales KI-Modell heruntergeladen oder gestartet.
+Die App verwendet ein KI-Backend nur, wenn es erreichbar ist. Andernfalls werden sichere Standardwerte verwendet. Bei komplexen Fotos reduziert der Fallback automatisch die Anzahl der Durchgänge, vergrößert den Linienabstand und deaktiviert zusätzliche Konturen. Es wird kein lokales KI-Modell heruntergeladen oder gestartet.
 
 ### Lokal starten
 
