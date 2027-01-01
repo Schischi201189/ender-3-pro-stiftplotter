@@ -2,9 +2,10 @@
 
 Metriken:
 - Kontrast: StdAbw der Grauwert
-- Helligkeit: Mittlerer Grauwert  
-- Kanten-Klarheit: Verhaeltnis starker/schwacher Kanten
-- Komplexitaet: Varianz der Kantenmagnitude (hoch = viele verschiedene Details)
+- Helligkeit: Mittlerer Grauwert
+- Kanten-Klarheit: Verhaeltnis starker/schwacher Kanten  
+- Region-Groesse: Durchschnittliche Groesse zusammenhaengender Regionen
+  (gross = gut fuer Stiftplotter, klein = zu viele Details)
 
 Gibt 1-5 Sterne und empfohlene Einstellungen zurueck.
 """
@@ -13,11 +14,41 @@ import numpy as np
 from PIL import Image, ImageOps
 
 
+def count_regions(binary: np.ndarray) -> tuple[int, float]:
+    """Zaehlt zusammenhaengende Regionen und ihre durchschnittliche Groesse."""
+    height, width = binary.shape
+    visited = np.zeros_like(binary, dtype=bool)
+    region_sizes = []
+
+    for y in range(height):
+        for x in range(width):
+            if binary[y, x] and not visited[y, x]:
+                # BFS fuer zusammenhaengende Region
+                stack = [(y, x)]
+                visited[y, x] = True
+                size = 0
+                while stack:
+                    cy, cx = stack.pop()
+                    size += 1
+                    for dy, dx in [(-1,0),(1,0),(0,-1),(0,1)]:
+                        ny, nx = cy + dy, cx + dx
+                        if 0 <= ny < height and 0 <= nx < width:
+                            if binary[ny, nx] and not visited[ny, nx]:
+                                visited[ny, nx] = True
+                                stack.append((ny, nx))
+                region_sizes.append(size)
+
+    if not region_sizes:
+        return 0, 0.0
+    avg_size = sum(region_sizes) / len(region_sizes)
+    return len(region_sizes), avg_size
+
+
 def assess_image(image_path: str) -> dict:
     with Image.open(image_path) as img:
         img = ImageOps.exif_transpose(img)
         gray = img.convert("L")
-        gray.thumbnail((400, 400), Image.Resampling.LANCZOS)
+        gray.thumbnail((300, 300), Image.Resampling.LANCZOS)
         arr = np.array(gray, dtype=float)
 
     height, width = arr.shape
@@ -41,18 +72,21 @@ def assess_image(image_path: str) -> dict:
             edges_y += sobel_y[i, j] * padded[i:i+height, j:j+width]
     edge_mag = np.sqrt(edges_x**2 + edges_y**2)
 
-    # Kanten-Klarheit: starke Kanten / alle Kanten
+    # Kanten-Klarheit
     strong = np.sum(edge_mag > 100)
     weak = np.sum((edge_mag > 30) & (edge_mag <= 100))
     total = strong + weak
     edge_clarity = (strong / total * 100) if total > 0 else 50
 
-    # Komplexitaet: Standardabweichung der Kantenmagnitude
-    # Hoch = viele verschiedene Kantenstärken = komplexes Bild
-    complexity = np.std(edge_mag)
-    complexity_score = min(100, complexity * 0.5)
+    # Region-Groesse: Binarisiere und zaehle Regionen
+    # Wir nutzen einen Schwellenwert bei 128
+    binary = arr < 128
+    num_regions, avg_region_size = count_regions(binary)
+    total_pixels = height * width
+    # Normalisiere: durchschnittliche Region-Groesse als Prozent der Bildflaeche
+    region_size_score = min(100, (avg_region_size / total_pixels) * 500)
 
-    # Bewertung: Start bei 5, ziehe ab bei Problemen
+    # Bewertung
     rating = 5
     issues = []
 
@@ -68,9 +102,9 @@ def assess_image(image_path: str) -> dict:
     if edge_clarity < 40:
         rating -= 1
         issues.append("unklare Kanten")
-    if complexity_score > 60:
+    if region_size_score < 20:
         rating -= 1
-        issues.append("zu komplex (viele Details)")
+        issues.append("zu viele kleine Details")
 
     rating = max(1, rating)
 
@@ -94,7 +128,8 @@ def assess_image(image_path: str) -> dict:
         "contrast": round(contrast_score, 1),
         "brightness": round(brightness, 1),
         "edge_clarity": round(edge_clarity, 1),
-        "complexity": round(complexity_score, 1),
+        "region_size": round(region_size_score, 1),
+        "num_regions": num_regions,
         "recommendation": recommendations[rating],
         "issues": issues,
         "settings": settings,
