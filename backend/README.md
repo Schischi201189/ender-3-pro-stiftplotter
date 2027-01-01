@@ -18,6 +18,25 @@ uvicorn backend.main:app --host 127.0.0.1 --port 8001
 
 Danach ist der Endpunkt unter `http://127.0.0.1:8001/api/ai-settings` erreichbar.
 
+## Open-Source-Model über Ollama
+
+1. Installiere Ollama und lade ein Vision-Modell, zum Beispiel:
+
+   ```bash
+   ollama pull llava
+   ```
+
+2. Starte das Backend mit:
+
+   ```bash
+   export AI_PROVIDER=ollama
+   export OLLAMA_MODEL=llava
+   export OLLAMA_API_URL=http://localhost:11434/api/chat
+   uvicorn backend.main:app --host 127.0.0.1 --port 8001
+   ```
+
+3. `AI_PROVIDER=mistral` bleibt der Standard. `OLLAMA_MODEL` und `OLLAMA_API_URL` sind frei wählbar.
+
 ## Tests
 
 ```bash

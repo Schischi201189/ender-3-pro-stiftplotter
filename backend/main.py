@@ -76,13 +76,8 @@ def parse_settings(raw: str) -> dict:
     }
 
 
-def call_mistral(image_base64: str, content_type: str, instruction: str) -> str:
-    api_key = os.environ.get("MISTRAL_API_KEY")
-    if not api_key:
-        raise RuntimeError("MISTRAL_API_KEY ist nicht gesetzt.")
-    model = os.environ.get("MISTRAL_MODEL", "mistral-small-latest")
-    api_url = os.environ.get("MISTRAL_API_URL", "https://api.mistral.ai/v1/chat/completions")
-    prompt = (
+def build_prompt(instruction: str) -> str:
+    return (
         "Analysiere dieses Stiftplotter-Bild und schlage Einstellungen für eine Browser-Web-App vor. "
         "Berücksichtige die optionale Anweisung des Benutzers. Antworte ausschließlich mit einem JSON-Objekt mit den Feldern "
         "maxPasses (2-20), whiteLevel (1-255), blackLevel (0-254), strength (0.5-2.0), hatchSpacing (0.3-3.0), "
@@ -92,6 +87,15 @@ def call_mistral(image_base64: str, content_type: str, instruction: str) -> str:
         "Komplett weiße Pixel sollen keine Linie erhalten; alle anderen Pixel mindestens eine Grund-Schraffur. "
         f"Benutzeranweisung: {instruction or 'keine'}"
     )
+
+
+def call_mistral(image_base64: str, content_type: str, instruction: str) -> str:
+    api_key = os.environ.get("MISTRAL_API_KEY")
+    if not api_key:
+        raise RuntimeError("MISTRAL_API_KEY ist nicht gesetzt.")
+    model = os.environ.get("MISTRAL_MODEL", "mistral-small-latest")
+    api_url = os.environ.get("MISTRAL_API_URL", "https://api.mistral.ai/v1/chat/completions")
+    prompt = build_prompt(instruction)
     payload = {
         "model": model,
         "messages": [
@@ -122,6 +126,30 @@ def call_mistral(image_base64: str, content_type: str, instruction: str) -> str:
     return str(content)
 
 
+def call_ollama(image_base64: str, content_type: str, instruction: str) -> str:
+    model = os.environ.get("OLLAMA_MODEL", "llava")
+    api_url = os.environ.get("OLLAMA_API_URL", "http://localhost:11434/api/chat")
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": build_prompt(instruction)}],
+        "images": [image_base64],
+        "stream": False,
+    }
+    response = httpx.post(api_url, json=payload, timeout=120)
+    response.raise_for_status()
+    body = response.json()
+    return str(body["message"]["content"])
+
+
+def call_ai(image_base64: str, content_type: str, instruction: str) -> str:
+    provider = os.environ.get("AI_PROVIDER", "mistral").strip().lower()
+    if provider == "ollama":
+        return call_ollama(image_base64, content_type, instruction)
+    if provider == "mistral":
+        return call_mistral(image_base64, content_type, instruction)
+    raise RuntimeError(f"Unbekannter AI_PROVIDER: {provider}")
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok"}
@@ -137,7 +165,7 @@ async def ai_settings(image: UploadFile = File(...), instruction: str = Form("")
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Das Bild ist größer als 10 MB.")
     try:
-        raw = call_mistral(
+        raw = call_ai(
             base64.b64encode(data).decode("ascii"),
             image.content_type,
             instruction,
