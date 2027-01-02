@@ -75,8 +75,8 @@ export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 
   const result = new Uint8Array(gray.length);
   for (let index = 0; index < gray.length; index += 1) {
     const value = gray[index];
-    if (value >= 250) {
-      // Nahezu weiße Pixel bekommen keine Linie
+    if (value >= 254) {
+      // Nur echtes Weiß bekommt keine Linie
       result[index] = 0;
     } else if (value >= whiteLevel) {
       // Helle Areas bekommen 1 Pass (duenne Grund-Schraffur)
@@ -101,10 +101,11 @@ export function fallbackSettings(gray) {
   const complex = gray.length > 0 && darkPixels / gray.length > 0.35;
   return {
     maxPasses: complex ? 8 : 12,
-    whiteLevel: complex ? 230 : 250,
+    whiteLevel: complex ? 180 : 200,
     blackLevel: 0,
     strength: 1.5,
     hatchSpacing: 0.2,
+    hatchStyle: "crosshatch",
     plotWidth: 220,
     plotHeight: 220,
     threshold: 128,
@@ -131,11 +132,22 @@ export function buildPassMasks(gray, whiteLevel, blackLevel, passes, strength = 
   return masks;
 }
 
-export function hatchMask(mask, width, height, spacingPx, passIndex = 0, totalPasses = 1) {
+export function hatchMask(mask, width, height, spacingPx, passIndex = 0, totalPasses = 1, style = "crosshatch") {
+  if (style === "parallel") {
+    return hatchParallel(mask, width, height, spacingPx, passIndex, totalPasses);
+  } else if (style === "stipple") {
+    return hatchStipple(mask, width, height, spacingPx);
+  } else if (style === "scribble") {
+    return hatchScribble(mask, width, height, spacingPx, passIndex);
+  } else {
+    // crosshatch (default): 4 Richtungen zyklisch
+    return hatchCross(mask, width, height, spacingPx, passIndex, totalPasses);
+  }
+}
+
+function hatchParallel(mask, width, height, spacingPx, passIndex, totalPasses) {
   const paths = [];
   const spacing = Math.max(1, Math.round(spacingPx));
-  // Versetze jede Pass-Ebene um einen Bruchteil des Abstands
-  // Damit überlagern sich Passes nicht, sondern füllen Lücken
   const offset = totalPasses > 1 ? Math.round((passIndex / totalPasses) * spacing) : 0;
   for (let y = offset; y < height; y += spacing) {
     let x = 0;
@@ -146,6 +158,104 @@ export function hatchMask(mask, width, height, spacingPx, passIndex = 0, totalPa
       while (x < width && mask[y * width + x]) x += 1;
       paths.push([[start, y], [x, y]]);
     }
+  }
+  return paths;
+}
+
+function hatchCross(mask, width, height, spacingPx, passIndex, totalPasses) {
+  const paths = [];
+  const spacing = Math.max(1, Math.round(spacingPx));
+  const direction = passIndex % 4;
+  const offset = totalPasses > 1 ? Math.round((passIndex / totalPasses) * spacing) : 0;
+
+  if (direction === 0) {
+    return hatchParallel(mask, width, height, spacingPx, passIndex, totalPasses);
+  } else if (direction === 1) {
+    for (let x = offset; x < width; x += spacing) {
+      let y = 0;
+      while (y < height) {
+        while (y < height && !mask[y * width + x]) y += 1;
+        if (y >= height) break;
+        const start = y;
+        while (y < height && mask[y * width + x]) y += 1;
+        paths.push([[x, start], [x, y]]);
+      }
+    }
+  } else if (direction === 2) {
+    for (let d = -width + 1 + offset; d < height; d += spacing) {
+      let x = 0;
+      while (x < width) {
+        while (x < width) {
+          const yy = x + d;
+          if (yy >= 0 && yy < height && mask[yy * width + x]) break;
+          x += 1;
+        }
+        if (x >= width) break;
+        const startX = x;
+        while (x < width) {
+          const yy = x + d;
+          if (yy < 0 || yy >= height || !mask[yy * width + x]) break;
+          x += 1;
+        }
+        paths.push([[startX, startX + d], [x, x + d]]);
+      }
+    }
+  } else {
+    for (let d = offset; d < width + height; d += spacing) {
+      let x = 0;
+      while (x < width) {
+        while (x < width) {
+          const yy = d - x;
+          if (yy >= 0 && yy < height && mask[yy * width + x]) break;
+          x += 1;
+        }
+        if (x >= width) break;
+        const startX = x;
+        while (x < width) {
+          const yy = d - x;
+          if (yy < 0 || yy >= height || !mask[yy * width + x]) break;
+          x += 1;
+        }
+        paths.push([[startX, d - startX], [x, d - x]]);
+      }
+    }
+  }
+  return paths;
+}
+
+function hatchStipple(mask, width, height, spacingPx) {
+  const paths = [];
+  const spacing = Math.max(1, Math.round(spacingPx));
+  for (let y = 0; y < height; y += spacing) {
+    for (let x = 0; x < width; x += spacing) {
+      if (mask[y * width + x]) {
+        // Kleiner Punkt als sehr kurze Linie
+        paths.push([[x, y], [x + 0.5, y + 0.5]]);
+      }
+    }
+  }
+  return paths;
+}
+
+function hatchScribble(mask, width, height, spacingPx, passIndex) {
+  const paths = [];
+  const spacing = Math.max(1, Math.round(spacingPx));
+  // Zufällige lose Linien innerhalb der Maske
+  let seed = passIndex * 12345 + 67890;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const numStrokes = Math.floor((width * height) / (spacing * spacing * 4));
+  for (let i = 0; i < numStrokes; i += 1) {
+    const x = Math.floor(random() * width);
+    const y = Math.floor(random() * height);
+    if (!mask[y * width + x]) continue;
+    const length = 3 + Math.floor(random() * 8);
+    const angle = random() * Math.PI * 2;
+    const x2 = Math.min(width - 1, Math.max(0, Math.round(x + Math.cos(angle) * length)));
+    const y2 = Math.min(height - 1, Math.max(0, Math.round(y + Math.sin(angle) * length)));
+    paths.push([[x, y], [x2, y2]]);
   }
   return paths;
 }

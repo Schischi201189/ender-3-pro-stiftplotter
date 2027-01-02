@@ -80,15 +80,28 @@ test("hatchMask creates line runs inside each mask", () => {
   assert.deepEqual(paths[2], [[1, 1], [4, 1]]);
 });
 
-test("hatchMask offsets passes to avoid overlap", () => {
+test("hatchMask uses different directions for different passes", () => {
   const mask = new Uint8Array(16).fill(1);
-  const paths0 = hatchMask(mask, 4, 4, 2, 0, 2);
-  const paths1 = hatchMask(mask, 4, 4, 2, 1, 2);
-  // Pass 0 startet bei y=0, Pass 1 bei y=1 (versetzt)
+  // Pass 0: horizontal (Richtung 0)
+  const paths0 = hatchMask(mask, 4, 4, 2, 0, 4);
+  // Pass 1: vertikal (Richtung 1)
+  const paths1 = hatchMask(mask, 4, 4, 2, 1, 4);
+  // Pass 0 sollte horizontale Linien haben (y-Konstante)
   const ys0 = paths0.map(p => p[0][1]);
-  const ys1 = paths1.map(p => p[0][1]);
   assert.ok(ys0.includes(0));
-  assert.ok(ys1.includes(1));
+  // Pass 1 sollte vertikale Linien haben (x-Konstante)
+  const xs1 = paths1.map(p => p[0][0]);
+  assert.ok(xs1.includes(0) || xs1.includes(1));
+});
+
+test("hatchMask supports diagonal directions", () => {
+  const mask = new Uint8Array(16).fill(1);
+  // Pass 2: diagonal 45°
+  const paths2 = hatchMask(mask, 4, 4, 2, 2, 4);
+  assert.ok(paths2.length > 0);
+  // Pass 3: diagonal -45°
+  const paths3 = hatchMask(mask, 4, 4, 2, 3, 4);
+  assert.ok(paths3.length > 0);
 });
 
 test("traceContours closes a single pixel contour", () => {
@@ -204,13 +217,13 @@ test("smoothClosedPath rounds closed contours", () => {
 test("fallbackSettings reduces density for complex images", () => {
   const simple = fallbackSettings(new Uint8Array([255, 255, 255, 255]));
   assert.equal(simple.maxPasses, 12);
-  assert.equal(simple.whiteLevel, 250);
+  assert.equal(simple.whiteLevel, 200);
   assert.equal(simple.hatchSpacing, 0.2);
   assert.equal(simple.includeContours, true);
 
   const complex = fallbackSettings(new Uint8Array([0, 0, 255, 255]));
   assert.equal(complex.maxPasses, 8);
-  assert.equal(complex.whiteLevel, 230);
+  assert.equal(complex.whiteLevel, 180);
   assert.equal(complex.hatchSpacing, 0.2);
   assert.equal(complex.includeContours, false);
   assert.equal(complex.edge, 0);

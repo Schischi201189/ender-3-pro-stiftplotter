@@ -18,6 +18,7 @@ const aiApiUrl = (window.STIFTPLOTTER_CONFIG && window.STIFTPLOTTER_CONFIG.aiApi
 const imageInput = document.getElementById("imageInput");
 const originalPreview = document.getElementById("originalPreview");
 const processedPreview = document.getElementById("processedPreview");
+const styleSelect = document.getElementById("styleSelect");
 const previewButton = document.getElementById("previewButton");
 const generateButton = document.getElementById("generateButton");
 const downloadButton = document.getElementById("downloadButton");
@@ -140,6 +141,28 @@ function analyzePreviewCanvas() {
 function buildPaths(settings) {
   let toneGray = state.gray;
   if (settings.autocontrast) toneGray = autoContrast(toneGray);
+  const style = styleSelect.value;
+
+  // Outline-Stil: nur Konturen, keine Schraffur
+  if (style === "outline") {
+    let contourGray = toneGray;
+    if (settings.edge > 0) {
+      contourGray = sobelEnhance(contourGray, state.width, state.height, settings.edge / 100);
+    }
+    const contourMask = thresholdImage(contourGray, settings.threshold);
+    const contourPaths = traceContours(contourMask, state.width, state.height).map((path) => {
+      if (!settings.smoothContours) return path;
+      const first = path[0];
+      const last = path[path.length - 1];
+      const closed = first[0] === last[0] && first[1] === last[1];
+      return closed ? smoothClosedPath(path, 2) : path;
+    });
+    if (contourPaths.length === 0) {
+      throw new Error("Keine Konturen erzeugt. Bild oder Einstellungen prüfen.");
+    }
+    return fitPathGroups([contourPaths], settings.plotWidth, settings.plotHeight, settings.margin, true);
+  }
+
   const masks = buildPassMasks(
     toneGray,
     settings.whiteLevel,
@@ -149,7 +172,7 @@ function buildPaths(settings) {
   );
   const spacingPx = hatchSpacingPixels(settings);
   const pathGroups = masks.map((mask, passIndex) =>
-    hatchMask(mask, state.width, state.height, spacingPx, passIndex, masks.length)
+    hatchMask(mask, state.width, state.height, spacingPx, passIndex, masks.length, style)
   );
   if (settings.includeContours) {
     let contourGray = toneGray;
