@@ -75,8 +75,8 @@ export function requiredPasses(gray, whiteLevel, blackLevel, passes, strength = 
   const result = new Uint8Array(gray.length);
   for (let index = 0; index < gray.length; index += 1) {
     const value = gray[index];
-    if (value >= 250) {
-      // Nahezu weiße Pixel bekommen keine Linie
+    if (value >= 254) {
+      // Nur echtes Weiß bekommt keine Linie
       result[index] = 0;
     } else if (value >= whiteLevel) {
       // Helle Areas bekommen 1 Pass (duenne Grund-Schraffur)
@@ -101,7 +101,7 @@ export function fallbackSettings(gray) {
   const complex = gray.length > 0 && darkPixels / gray.length > 0.35;
   return {
     maxPasses: complex ? 8 : 12,
-    whiteLevel: complex ? 230 : 250,
+    whiteLevel: complex ? 180 : 200,
     blackLevel: 0,
     strength: 1.5,
     hatchSpacing: 0.2,
