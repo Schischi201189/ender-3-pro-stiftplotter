@@ -134,17 +134,72 @@ export function buildPassMasks(gray, whiteLevel, blackLevel, passes, strength = 
 export function hatchMask(mask, width, height, spacingPx, passIndex = 0, totalPasses = 1) {
   const paths = [];
   const spacing = Math.max(1, Math.round(spacingPx));
-  // Versetze jede Pass-Ebene um einen Bruchteil des Abstands
-  // Damit überlagern sich Passes nicht, sondern füllen Lücken
+  const direction = passIndex % 4;
   const offset = totalPasses > 1 ? Math.round((passIndex / totalPasses) * spacing) : 0;
-  for (let y = offset; y < height; y += spacing) {
-    let x = 0;
-    while (x < width) {
-      while (x < width && !mask[y * width + x]) x += 1;
-      if (x >= width) break;
-      const start = x;
-      while (x < width && mask[y * width + x]) x += 1;
-      paths.push([[start, y], [x, y]]);
+
+  if (direction === 0) {
+    // Horizontal
+    for (let y = offset; y < height; y += spacing) {
+      let x = 0;
+      while (x < width) {
+        while (x < width && !mask[y * width + x]) x += 1;
+        if (x >= width) break;
+        const start = x;
+        while (x < width && mask[y * width + x]) x += 1;
+        paths.push([[start, y], [x, y]]);
+      }
+    }
+  } else if (direction === 1) {
+    // Vertikal
+    for (let x = offset; x < width; x += spacing) {
+      let y = 0;
+      while (y < height) {
+        while (y < height && !mask[y * width + x]) y += 1;
+        if (y >= height) break;
+        const start = y;
+        while (y < height && mask[y * width + x]) y += 1;
+        paths.push([[x, start], [x, y]]);
+      }
+    }
+  } else if (direction === 2) {
+    // Diagonal 45° (y = x + d)
+    for (let d = -width + 1 + offset; d < height; d += spacing) {
+      let x = 0;
+      while (x < width) {
+        while (x < width) {
+          const yy = x + d;
+          if (yy >= 0 && yy < height && mask[yy * width + x]) break;
+          x += 1;
+        }
+        if (x >= width) break;
+        const startX = x;
+        while (x < width) {
+          const yy = x + d;
+          if (yy < 0 || yy >= height || !mask[yy * width + x]) break;
+          x += 1;
+        }
+        paths.push([[startX, startX + d], [x, x + d]]);
+      }
+    }
+  } else {
+    // Diagonal -45° (y = -x + d)
+    for (let d = offset; d < width + height; d += spacing) {
+      let x = 0;
+      while (x < width) {
+        while (x < width) {
+          const yy = d - x;
+          if (yy >= 0 && yy < height && mask[yy * width + x]) break;
+          x += 1;
+        }
+        if (x >= width) break;
+        const startX = x;
+        while (x < width) {
+          const yy = d - x;
+          if (yy < 0 || yy >= height || !mask[yy * width + x]) break;
+          x += 1;
+        }
+        paths.push([[startX, d - startX], [x, d - x]]);
+      }
     }
   }
   return paths;
